@@ -80,6 +80,11 @@ public sealed record RunSparkLineageAction : UserAction;
 
 public sealed record HdfsSmallFilesBurstAction(int FileCount = 100000) : UserAction;
 
+// Chapter 08: Kafka & Stream Processing actions
+public sealed record KafkaProduceRecordAction(string Key, string Value) : UserAction;
+
+public sealed record KafkaToggleAcksModeAction : UserAction;
+
 public sealed record StepResult(
     bool Executed,
     EventRecord? Event,

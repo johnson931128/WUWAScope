@@ -29,6 +29,9 @@ public static class ScenarioCatalog
     public const string HdfsSparkUrl =
         "https://github.com/johnson931128/Distributed-System/blob/main/notes/07-hdfs-mapreduce-yarn-spark.md";
 
+    public const string KafkaStreamUrl =
+        "https://github.com/johnson931128/Distributed-System/blob/main/notes/08-kafka-stream-processing.md";
+
     public static IReadOnlyList<ScenarioDescriptor> All { get; } =
     [
         new ScenarioDescriptor(
@@ -102,7 +105,15 @@ public static class ScenarioCatalog
             IsAvailable: true,
             TheoryNoteTitle: "Chapter 07 — HDFS, MapReduce, YARN & Spark RDD Lineage",
             TheoryNoteUrl: HdfsSparkUrl,
-            SimplificationsNote: "Teaching model based on Distributed-System notes/07 §2 & §5 (P189–P193, P207–P208): 1 NameNode + 3 co-located DataNode/Executor machines across 2 racks showing Rack-Aware RF=3 pipelining, NameNode 150 B/obj RAM accounting, and Narrow Dependency (filter→map) localized partition recovery.")
+            SimplificationsNote: "Teaching model based on Distributed-System notes/07 §2 & §5 (P189–P193, P207–P208): 1 NameNode + 3 co-located DataNode/Executor machines across 2 racks showing Rack-Aware RF=3 pipelining, NameNode 150 B/obj RAM accounting, and Narrow Dependency (filter→map) localized partition recovery."),
+        new ScenarioDescriptor(
+            Id: "kafka-streaming-isr",
+            Title: "Ch 08 · Kafka Partitions, ISR & Consumer Groups",
+            ShortSummary: "Route keyed events (Alice→P0, Bob→P1) for per-partition total order, replicate across ISR with acks=all & min.insync.replicas=2, fail over Leaders, and fetch via sendfile() Zero-Copy.",
+            IsAvailable: true,
+            TheoryNoteTitle: "Chapter 08 — Apache Kafka, ISR, Zero-Copy & Stream Processing",
+            TheoryNoteUrl: KafkaStreamUrl,
+            SimplificationsNote: "Teaching model based on Distributed-System notes/08 §2–§4 (P217–P230): 2 partitions (P0, P1) across 3 Brokers (min.insync.replicas=2) and 2 exclusive Group A Consumers. Kafka Streams RocksDB + Changelog topology recovery is covered in §5 of the notes.")
     ];
 }
 

@@ -88,7 +88,10 @@ public enum MessageKind
     CompactMerge,
     HdfsMetadata,
     HdfsBlockPipe,
-    SparkLineageTask
+    SparkLineageTask,
+    KafkaProduce,
+    KafkaIsrSync,
+    KafkaZeroCopyFetch
 }
 
 public enum MessageDeliveryStatus
@@ -204,5 +207,13 @@ public enum SimulationEventType
     NameNodeSmallFileSpike,
     SparkStageExecuted,
     SparkPartitionLost,
-    SparkLineageRecomputed
+    SparkLineageRecomputed,
+
+    // Chapter 08: Kafka Partitions, ISR, acks & Consumer Groups
+    KafkaRecordProduced,
+    KafkaIsrReplicated,
+    KafkaWriteRejectedMinIsr,
+    KafkaLeaderFailover,
+    KafkaConsumerFetched,
+    KafkaAcksModeChanged
 }

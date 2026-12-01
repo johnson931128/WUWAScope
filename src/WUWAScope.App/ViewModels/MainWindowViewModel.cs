@@ -197,6 +197,7 @@ public partial class MainWindowViewModel : ViewModelBase
         "two-phase-commit-occ" => "ⓘ Teaching 2PC + OCC · A=$500 + B=$200 = $700 conserved (hover for details)",
         "lsm-tree-leveldb" => "ⓘ Teaching LevelDB LSM-Tree · M=3 MemTable, 64-bit Bloom & Min-Heap K-Way Merge (hover for details)",
         "hdfs-spark-lineage" => "ⓘ Teaching HDFS & Spark · Rack-Aware RF=3 Pipeline & Narrow Lineage Recovery (hover for details)",
+        "kafka-streaming-isr" => "ⓘ Teaching Kafka · Keyed Partitions, ISR (min=2), acks & sendfile() Zero-Copy (hover for details)",
         _ => "ⓘ Teaching simulator · simulated metrics only (hover for details)"
     };
 
@@ -276,6 +277,7 @@ public partial class MainWindowViewModel : ViewModelBase
         "two-phase-commit-occ" => "💸 Transfer $100 (2PC)",
         "lsm-tree-leveldb" => "✍ Put Key (WAL+Mem)",
         "hdfs-spark-lineage" => "📦 Write HDFS Block",
+        "kafka-streaming-isr" => "📤 Produce (Alice→P0)",
         _ => "+ Submit Job"
     };
 
@@ -289,6 +291,7 @@ public partial class MainWindowViewModel : ViewModelBase
         "two-phase-commit-occ" => "⚔ OCC Conflict (Abort)",
         "lsm-tree-leveldb" => "🪦 Delete (Tombstone)",
         "hdfs-spark-lineage" => "⚡ Spark RDD Stage",
+        "kafka-streaming-isr" => "📤 Produce (Bob→P1)",
         _ => TargetWorkerActionLabel
     };
 
@@ -299,18 +302,19 @@ public partial class MainWindowViewModel : ViewModelBase
         "two-phase-commit-occ" => "💥 Crash Mid-2PC (Block)",
         "lsm-tree-leveldb" => "🔍 Get Key (Bloom)",
         "hdfs-spark-lineage" => TargetWorkerActionLabel,
+        "kafka-streaming-isr" => "⚙ Toggle acks=all/1",
         _ => DelayActionLabel
     };
 
     public string Action4Label => CurrentState.ScenarioId switch
     {
-        "zookeeper-coordination" or "p2p-chord-gossip" or "two-phase-commit-occ" => TargetWorkerActionLabel,
+        "zookeeper-coordination" or "p2p-chord-gossip" or "two-phase-commit-occ" or "kafka-streaming-isr" => TargetWorkerActionLabel,
         "lsm-tree-leveldb" => "🗜 Compact L0 → L1",
         "hdfs-spark-lineage" => "🗂 +100k Small Files",
         _ => DropActionLabel
     };
 
-    public bool ShowAction4 => CurrentState.ScenarioId is "task-scheduling" or "raft-leader-election" or "zookeeper-coordination" or "p2p-chord-gossip" or "two-phase-commit-occ" or "lsm-tree-leveldb" or "hdfs-spark-lineage";
+    public bool ShowAction4 => CurrentState.ScenarioId is "task-scheduling" or "raft-leader-election" or "zookeeper-coordination" or "p2p-chord-gossip" or "two-phase-commit-occ" or "lsm-tree-leveldb" or "hdfs-spark-lineage" or "kafka-streaming-isr";
 
     public string BreadcrumbText => CurrentLevel switch
     {
@@ -378,6 +382,7 @@ public partial class MainWindowViewModel : ViewModelBase
             "two-phase-commit-occ" => CurrentState.Nodes.FirstOrDefault(n => n.Id == "tx-coord")?.Id ?? CurrentState.Nodes.FirstOrDefault()?.Id,
             "lsm-tree-leveldb" => CurrentState.Nodes.FirstOrDefault(n => n.Id == "lsm-l0")?.Id ?? CurrentState.Nodes.FirstOrDefault()?.Id,
             "hdfs-spark-lineage" => CurrentState.Nodes.FirstOrDefault(n => n.Id == "hs-namenode")?.Id ?? CurrentState.Nodes.FirstOrDefault()?.Id,
+            "kafka-streaming-isr" => CurrentState.Nodes.FirstOrDefault(n => n.Id == "kf-b1")?.Id ?? CurrentState.Nodes.FirstOrDefault()?.Id,
             _ => CurrentState.Nodes.FirstOrDefault()?.Id
         };
 
@@ -398,6 +403,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 "two-phase-commit-occ" => "Press Play (Space) to run T1 ($100 A→B) via 2PC + OCC — then test OCC Conflict or Crash Mid-2PC Blocking.",
                 "lsm-tree-leveldb" => "Press Play (Space) to flush MemTable → L0 & test Bloom Filter — then click 'Compact L0 → L1' for Min-Heap K-Way Merge.",
                 "hdfs-spark-lineage" => "Press Play (Space) to watch HDFS RF=3 Pipeline & Spark RDD Stage — then crash Node 2 (R2) to trigger Narrow Lineage recovery!",
+                "kafka-streaming-isr" => "Press Play (Space) to watch Alice→P0 & Bob→P1 replicate across ISR & stream via sendfile() — then crash a Broker or toggle acks!",
                 _ => "Press Play (Space) or Step (N) to trace Job J1 through the cluster."
             };
     }
@@ -655,6 +661,11 @@ public partial class MainWindowViewModel : ViewModelBase
                 if (!IsPlaying) StepSimulation();
                 break;
 
+            case "kafka-streaming-isr":
+                _engine.DispatchAction(new KafkaProduceRecordAction("Alice", string.Empty));
+                if (!IsPlaying) StepSimulation();
+                break;
+
             default:
                 SubmitJob();
                 break;
@@ -726,6 +737,11 @@ public partial class MainWindowViewModel : ViewModelBase
                 if (!IsPlaying) StepSimulation();
                 break;
 
+            case "kafka-streaming-isr":
+                _engine.DispatchAction(new KafkaProduceRecordAction("Bob", string.Empty));
+                if (!IsPlaying) StepSimulation();
+                break;
+
             default:
                 ToggleCrashTargetWorker();
                 break;
@@ -771,6 +787,13 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        if (CurrentState.ScenarioId == "kafka-streaming-isr")
+        {
+            _engine.DispatchAction(new KafkaToggleAcksModeAction());
+            if (!IsPlaying) StepSimulation();
+            return;
+        }
+
         DelayNextMessage();
     }
 
@@ -779,7 +802,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (!CanRunLivePlayback) return;
 
-        if (CurrentState.ScenarioId is "zookeeper-coordination" or "p2p-chord-gossip" or "two-phase-commit-occ")
+        if (CurrentState.ScenarioId is "zookeeper-coordination" or "p2p-chord-gossip" or "two-phase-commit-occ" or "kafka-streaming-isr")
         {
             ToggleCrashTargetWorker();
             return;
@@ -1134,6 +1157,17 @@ public partial class MainWindowViewModel : ViewModelBase
 
             return CurrentState.Nodes.FirstOrDefault(n => n.Id == "hs-dn2")
                    ?? CurrentState.Nodes.FirstOrDefault(n => n.Role == NodeRole.StorageNode);
+        }
+
+        if (CurrentState.ScenarioId == "kafka-streaming-isr")
+        {
+            if (FindNode(SelectedNodeId) is { Id: "kf-b1" or "kf-b2" or "kf-b3" } selectedBroker)
+            {
+                return selectedBroker;
+            }
+
+            return CurrentState.Nodes.FirstOrDefault(n => n.Id == "kf-b1" && n.Health != NodeHealthStatus.Failed)
+                   ?? CurrentState.Nodes.FirstOrDefault(n => n.Id is "kf-b1" or "kf-b2" or "kf-b3");
         }
 
         if (FindNode(SelectedNodeId) is { Role: NodeRole.Worker } selectedWorker)
@@ -1717,6 +1751,12 @@ public partial class MainWindowViewModel : ViewModelBase
         SimulationEventType.SparkStageExecuted => ("⚡ Spark Stage", "#2E9E63"),
         SimulationEventType.SparkPartitionLost => ("💥 RAM Lost", "#D9534F"),
         SimulationEventType.SparkLineageRecomputed => ("↻ Lineage OK", "#7C4DFF"),
+        SimulationEventType.KafkaRecordProduced => ("📤 Produce", "#2B7DE9"),
+        SimulationEventType.KafkaIsrReplicated => ("✓ ISR Sync", "#7C4DFF"),
+        SimulationEventType.KafkaWriteRejectedMinIsr => ("✕ MinISR Block", "#D9534F"),
+        SimulationEventType.KafkaLeaderFailover => ("👑 ISR Failover", "#D9822B"),
+        SimulationEventType.KafkaConsumerFetched => ("⚡ Zero-Copy", "#2E9E63"),
+        SimulationEventType.KafkaAcksModeChanged => ("⚙ acks Mode", "#8B929E"),
         _ => (type.ToString(), "#646D7C")
     };
 

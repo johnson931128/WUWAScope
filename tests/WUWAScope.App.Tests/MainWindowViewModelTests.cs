@@ -376,4 +376,21 @@ public sealed class MainWindowViewModelTests
         vm.SelectModuleCommand.Execute("hs-dn2-spark");
         Assert.Equal(NavigationLevel.Module, vm.CurrentLevel);
     }
+
+    [Fact]
+    public void KafkaStreamingScenario_LoadsSixNodesAndSupportsAcksAndBrokerControls()
+    {
+        var vm = new MainWindowViewModel(new DiscreteEventSimulationEngine(seed: 42));
+        vm.SelectScenarioCommand.Execute("kafka-streaming-isr");
+
+        Assert.Equal("kafka-streaming-isr", vm.CurrentState.ScenarioId);
+        Assert.Equal(6, vm.ClusterNodes.Count);
+        Assert.Contains("Alice", vm.Action1Label);
+        Assert.Contains("acks", vm.Action3Label);
+
+        vm.OpenNodeCommand.Execute("kf-b1");
+        Assert.Equal(NavigationLevel.Node, vm.CurrentLevel);
+        vm.SelectModuleCommand.Execute("kf-b1-isr");
+        Assert.Equal(NavigationLevel.Module, vm.CurrentLevel);
+    }
 }
