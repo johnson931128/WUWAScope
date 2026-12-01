@@ -32,6 +32,9 @@ public static class ScenarioCatalog
     public const string KafkaStreamUrl =
         "https://github.com/johnson931128/Distributed-System/blob/main/notes/08-kafka-stream-processing.md";
 
+    public const string BlockchainUrl =
+        "https://github.com/johnson931128/Distributed-System/blob/main/notes/09-blockchain-foundations.md";
+
     public static IReadOnlyList<ScenarioDescriptor> All { get; } =
     [
         new ScenarioDescriptor(
@@ -113,7 +116,15 @@ public static class ScenarioCatalog
             IsAvailable: true,
             TheoryNoteTitle: "Chapter 08 — Apache Kafka, ISR, Zero-Copy & Stream Processing",
             TheoryNoteUrl: KafkaStreamUrl,
-            SimplificationsNote: "Teaching model based on Distributed-System notes/08 §2–§4 (P217–P230): 2 partitions (P0, P1) across 3 Brokers (min.insync.replicas=2) and 2 exclusive Group A Consumers. Kafka Streams RocksDB + Changelog topology recovery is covered in §5 of the notes.")
+            SimplificationsNote: "Teaching model based on Distributed-System notes/08 §2–§4 (P217–P230): 2 partitions (P0, P1) across 3 Brokers (min.insync.replicas=2) and 2 exclusive Group A Consumers. Kafka Streams RocksDB + Changelog topology recovery is covered in §5 of the notes."),
+        new ScenarioDescriptor(
+            Id: "blockchain-pow-fork",
+            Title: "Ch 09 · Blockchain PoW, Forks & Tamper Guard",
+            ShortSummary: "Mine real SHA-256 ('00...') Proof-of-Work blocks, trigger competing PoW forks resolved by the Longest-Chain Rule, and watch honest peers cryptographically reject tampered blocks.",
+            IsAvailable: true,
+            TheoryNoteTitle: "Chapter 09 — Blockchain PoW, Forks & Decentralized Ledgers",
+            TheoryNoteUrl: BlockchainUrl,
+            SimplificationsNote: "Teaching model based on Distributed-System notes/09 §3 (P251–P260): uses real SHA-256 with a fast 2-hex-zero ('00') difficulty target, 2 competing PoW miners, 2 honest full nodes, and 1 tampering adversary. PoS slashing & Smart Contract reactive EVM execution are covered in §3.1 & §4 of the notes.")
     ];
 }
 

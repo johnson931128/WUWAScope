@@ -85,6 +85,13 @@ public sealed record KafkaProduceRecordAction(string Key, string Value) : UserAc
 
 public sealed record KafkaToggleAcksModeAction : UserAction;
 
+// Chapter 09: Blockchain PoW & Forks actions
+public sealed record MinePowBlockAction(string MinerId) : UserAction;
+
+public sealed record TriggerPowForkAction : UserAction;
+
+public sealed record BroadcastTamperedBlockAction : UserAction;
+
 public sealed record StepResult(
     bool Executed,
     EventRecord? Event,

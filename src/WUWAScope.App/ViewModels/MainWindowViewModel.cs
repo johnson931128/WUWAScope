@@ -198,6 +198,7 @@ public partial class MainWindowViewModel : ViewModelBase
         "lsm-tree-leveldb" => "ⓘ Teaching LevelDB LSM-Tree · M=3 MemTable, 64-bit Bloom & Min-Heap K-Way Merge (hover for details)",
         "hdfs-spark-lineage" => "ⓘ Teaching HDFS & Spark · Rack-Aware RF=3 Pipeline & Narrow Lineage Recovery (hover for details)",
         "kafka-streaming-isr" => "ⓘ Teaching Kafka · Keyed Partitions, ISR (min=2), acks & sendfile() Zero-Copy (hover for details)",
+        "blockchain-pow-fork" => "ⓘ Teaching Blockchain · Real SHA-256 ('00') PoW, Longest-Chain Forks & Tamper Guard (hover for details)",
         _ => "ⓘ Teaching simulator · simulated metrics only (hover for details)"
     };
 
@@ -278,6 +279,7 @@ public partial class MainWindowViewModel : ViewModelBase
         "lsm-tree-leveldb" => "✍ Put Key (WAL+Mem)",
         "hdfs-spark-lineage" => "📦 Write HDFS Block",
         "kafka-streaming-isr" => "📤 Produce (Alice→P0)",
+        "blockchain-pow-fork" => "⛏ Mine (Miner A)",
         _ => "+ Submit Job"
     };
 
@@ -292,6 +294,7 @@ public partial class MainWindowViewModel : ViewModelBase
         "lsm-tree-leveldb" => "🪦 Delete (Tombstone)",
         "hdfs-spark-lineage" => "⚡ Spark RDD Stage",
         "kafka-streaming-isr" => "📤 Produce (Bob→P1)",
+        "blockchain-pow-fork" => "🔀 Trigger PoW Fork",
         _ => TargetWorkerActionLabel
     };
 
@@ -303,6 +306,7 @@ public partial class MainWindowViewModel : ViewModelBase
         "lsm-tree-leveldb" => "🔍 Get Key (Bloom)",
         "hdfs-spark-lineage" => TargetWorkerActionLabel,
         "kafka-streaming-isr" => "⚙ Toggle acks=all/1",
+        "blockchain-pow-fork" => "🏴‍☠️ Tamper Block",
         _ => DelayActionLabel
     };
 
@@ -311,10 +315,11 @@ public partial class MainWindowViewModel : ViewModelBase
         "zookeeper-coordination" or "p2p-chord-gossip" or "two-phase-commit-occ" or "kafka-streaming-isr" => TargetWorkerActionLabel,
         "lsm-tree-leveldb" => "🗜 Compact L0 → L1",
         "hdfs-spark-lineage" => "🗂 +100k Small Files",
+        "blockchain-pow-fork" => "⛏ Extend (Miner B)",
         _ => DropActionLabel
     };
 
-    public bool ShowAction4 => CurrentState.ScenarioId is "task-scheduling" or "raft-leader-election" or "zookeeper-coordination" or "p2p-chord-gossip" or "two-phase-commit-occ" or "lsm-tree-leveldb" or "hdfs-spark-lineage" or "kafka-streaming-isr";
+    public bool ShowAction4 => CurrentState.ScenarioId is "task-scheduling" or "raft-leader-election" or "zookeeper-coordination" or "p2p-chord-gossip" or "two-phase-commit-occ" or "lsm-tree-leveldb" or "hdfs-spark-lineage" or "kafka-streaming-isr" or "blockchain-pow-fork";
 
     public string BreadcrumbText => CurrentLevel switch
     {
@@ -383,6 +388,7 @@ public partial class MainWindowViewModel : ViewModelBase
             "lsm-tree-leveldb" => CurrentState.Nodes.FirstOrDefault(n => n.Id == "lsm-l0")?.Id ?? CurrentState.Nodes.FirstOrDefault()?.Id,
             "hdfs-spark-lineage" => CurrentState.Nodes.FirstOrDefault(n => n.Id == "hs-namenode")?.Id ?? CurrentState.Nodes.FirstOrDefault()?.Id,
             "kafka-streaming-isr" => CurrentState.Nodes.FirstOrDefault(n => n.Id == "kf-b1")?.Id ?? CurrentState.Nodes.FirstOrDefault()?.Id,
+            "blockchain-pow-fork" => CurrentState.Nodes.FirstOrDefault(n => n.Id == "bc-node-1")?.Id ?? CurrentState.Nodes.FirstOrDefault()?.Id,
             _ => CurrentState.Nodes.FirstOrDefault()?.Id
         };
 
@@ -404,6 +410,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 "lsm-tree-leveldb" => "Press Play (Space) to flush MemTable → L0 & test Bloom Filter — then click 'Compact L0 → L1' for Min-Heap K-Way Merge.",
                 "hdfs-spark-lineage" => "Press Play (Space) to watch HDFS RF=3 Pipeline & Spark RDD Stage — then crash Node 2 (R2) to trigger Narrow Lineage recovery!",
                 "kafka-streaming-isr" => "Press Play (Space) to watch Alice→P0 & Bob→P1 replicate across ISR & stream via sendfile() — then crash a Broker or toggle acks!",
+                "blockchain-pow-fork" => "Press Play (Space) to watch real SHA-256 PoW mining & Longest-Chain fork resolution — then broadcast a Tampered Block!",
                 _ => "Press Play (Space) or Step (N) to trace Job J1 through the cluster."
             };
     }
@@ -666,6 +673,11 @@ public partial class MainWindowViewModel : ViewModelBase
                 if (!IsPlaying) StepSimulation();
                 break;
 
+            case "blockchain-pow-fork":
+                _engine.DispatchAction(new MinePowBlockAction("bc-miner-a"));
+                if (!IsPlaying) StepSimulation();
+                break;
+
             default:
                 SubmitJob();
                 break;
@@ -742,6 +754,11 @@ public partial class MainWindowViewModel : ViewModelBase
                 if (!IsPlaying) StepSimulation();
                 break;
 
+            case "blockchain-pow-fork":
+                _engine.DispatchAction(new TriggerPowForkAction());
+                if (!IsPlaying) StepSimulation();
+                break;
+
             default:
                 ToggleCrashTargetWorker();
                 break;
@@ -794,6 +811,13 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        if (CurrentState.ScenarioId == "blockchain-pow-fork")
+        {
+            _engine.DispatchAction(new BroadcastTamperedBlockAction());
+            if (!IsPlaying) StepSimulation();
+            return;
+        }
+
         DelayNextMessage();
     }
 
@@ -818,6 +842,13 @@ public partial class MainWindowViewModel : ViewModelBase
         if (CurrentState.ScenarioId == "hdfs-spark-lineage")
         {
             _engine.DispatchAction(new HdfsSmallFilesBurstAction(100_000));
+            if (!IsPlaying) StepSimulation();
+            return;
+        }
+
+        if (CurrentState.ScenarioId == "blockchain-pow-fork")
+        {
+            _engine.DispatchAction(new MinePowBlockAction("bc-miner-b"));
             if (!IsPlaying) StepSimulation();
             return;
         }
@@ -1757,6 +1788,11 @@ public partial class MainWindowViewModel : ViewModelBase
         SimulationEventType.KafkaLeaderFailover => ("👑 ISR Failover", "#D9822B"),
         SimulationEventType.KafkaConsumerFetched => ("⚡ Zero-Copy", "#2E9E63"),
         SimulationEventType.KafkaAcksModeChanged => ("⚙ acks Mode", "#8B929E"),
+        SimulationEventType.BlockMinedPow => ("⛏ Mined PoW", "#D9822B"),
+        SimulationEventType.BlockAcceptedGossip => ("✅ Verified", "#2E9E63"),
+        SimulationEventType.ChainForkDetected => ("🔀 PoW Fork!", "#7C4DFF"),
+        SimulationEventType.LongestChainReorg => ("👑 Longest Reorg", "#2E9E63"),
+        SimulationEventType.TamperedBlockRejected => ("🛡 Tamper Denied", "#D9534F"),
         _ => (type.ToString(), "#646D7C")
     };
 

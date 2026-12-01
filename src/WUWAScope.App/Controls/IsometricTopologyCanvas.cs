@@ -894,10 +894,10 @@ public sealed class IsometricTopologyCanvas : Control
                 : msg.Kind switch
                 {
                     MessageKind.SnapshotMarker or MessageKind.RequestVote or MessageKind.ZabProposal or MessageKind.GossipPull or MessageKind.TwoPcPrepare or MessageKind.BloomRead or MessageKind.SparkLineageTask or MessageKind.KafkaIsrSync => Color.Parse("#7C4DFF"),
-                    MessageKind.WatchNotify or MessageKind.GossipPush or MessageKind.MemFlush or MessageKind.HdfsMetadata => WarningAmber,
+                    MessageKind.WatchNotify or MessageKind.GossipPush or MessageKind.MemFlush or MessageKind.HdfsMetadata or MessageKind.BlockGossip => WarningAmber,
                     MessageKind.ZabAck or MessageKind.ClientRequest or MessageKind.ChordLookup or MessageKind.TwoPcAck or MessageKind.WalWrite or MessageKind.HdfsBlockPipe or MessageKind.KafkaProduce => Color.Parse("#2B7DE9"),
                     MessageKind.VoteGranted or MessageKind.ZabCommit or MessageKind.StorageWrite or MessageKind.ChordReply or MessageKind.TwoPcVoteYes or MessageKind.TwoPcCommit or MessageKind.CompactMerge or MessageKind.KafkaZeroCopyFetch => HighlightGreen,
-                    MessageKind.VoteDenied or MessageKind.TwoPcVoteNo or MessageKind.TwoPcAbort => FailedCoral,
+                    MessageKind.VoteDenied or MessageKind.TwoPcVoteNo or MessageKind.TwoPcAbort or MessageKind.TamperedBlock => FailedCoral,
                     MessageKind.Heartbeat or MessageKind.AppendEntries => Color.Parse("#4B8BF5"),
                     _ => HighlightGreen
                 };

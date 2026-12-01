@@ -393,4 +393,22 @@ public sealed class MainWindowViewModelTests
         vm.SelectModuleCommand.Execute("kf-b1-isr");
         Assert.Equal(NavigationLevel.Module, vm.CurrentLevel);
     }
+
+    [Fact]
+    public void BlockchainPowScenario_LoadsFiveNodesAndSupportsForkAndTamperActions()
+    {
+        var vm = new MainWindowViewModel(new DiscreteEventSimulationEngine(seed: 42));
+        vm.SelectScenarioCommand.Execute("blockchain-pow-fork");
+
+        Assert.Equal("blockchain-pow-fork", vm.CurrentState.ScenarioId);
+        Assert.Equal(5, vm.ClusterNodes.Count);
+        Assert.Contains("Mine", vm.Action1Label);
+        Assert.Contains("Fork", vm.Action2Label);
+        Assert.Contains("Tamper", vm.Action3Label);
+
+        vm.OpenNodeCommand.Execute("bc-node-1");
+        Assert.Equal(NavigationLevel.Node, vm.CurrentLevel);
+        vm.SelectModuleCommand.Execute("bc-node-1-verify");
+        Assert.Equal(NavigationLevel.Module, vm.CurrentLevel);
+    }
 }

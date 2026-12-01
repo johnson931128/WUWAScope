@@ -19,6 +19,7 @@ public static class ScenarioFactory
         "lsm-tree-leveldb" => new LevelDbLsmEngine(seed),
         "hdfs-spark-lineage" => new HdfsSparkLineageEngine(seed),
         "kafka-streaming-isr" => new KafkaStreamingEngine(seed),
+        "blockchain-pow-fork" => new BlockchainPowEngine(seed),
         _ => throw new ArgumentException($"Unknown scenario ID: '{scenarioId}'.", nameof(scenarioId))
     };
 }

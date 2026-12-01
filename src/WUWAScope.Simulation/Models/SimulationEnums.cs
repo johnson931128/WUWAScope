@@ -91,7 +91,9 @@ public enum MessageKind
     SparkLineageTask,
     KafkaProduce,
     KafkaIsrSync,
-    KafkaZeroCopyFetch
+    KafkaZeroCopyFetch,
+    BlockGossip,
+    TamperedBlock
 }
 
 public enum MessageDeliveryStatus
@@ -215,5 +217,12 @@ public enum SimulationEventType
     KafkaWriteRejectedMinIsr,
     KafkaLeaderFailover,
     KafkaConsumerFetched,
-    KafkaAcksModeChanged
+    KafkaAcksModeChanged,
+
+    // Chapter 09: Blockchain PoW, Forks & Tampering Rejection
+    BlockMinedPow,
+    BlockAcceptedGossip,
+    ChainForkDetected,
+    LongestChainReorg,
+    TamperedBlockRejected
 }
