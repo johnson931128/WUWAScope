@@ -195,6 +195,7 @@ public partial class MainWindowViewModel : ViewModelBase
         "zookeeper-coordination" => "ⓘ Teaching ZooKeeper · Epoch 7 ZAB, one-shot Watch & Fencing (hover for details)",
         "p2p-chord-gossip" => "ⓘ Teaching Chord & Gossip · m=6 ring {0,10,20,32,45,55} (hover for details)",
         "two-phase-commit-occ" => "ⓘ Teaching 2PC + OCC · A=$500 + B=$200 = $700 conserved (hover for details)",
+        "lsm-tree-leveldb" => "ⓘ Teaching LevelDB LSM-Tree · M=3 MemTable, 64-bit Bloom & Min-Heap K-Way Merge (hover for details)",
         _ => "ⓘ Teaching simulator · simulated metrics only (hover for details)"
     };
 
@@ -272,6 +273,7 @@ public partial class MainWindowViewModel : ViewModelBase
         "zookeeper-coordination" => "📝 Config CAS Race",
         "p2p-chord-gossip" => $"🔍 Lookup(42) ({ShortName(GetSelectedOrFirstNode())})",
         "two-phase-commit-occ" => "💸 Transfer $100 (2PC)",
+        "lsm-tree-leveldb" => "✍ Put Key (WAL+Mem)",
         _ => "+ Submit Job"
     };
 
@@ -283,6 +285,7 @@ public partial class MainWindowViewModel : ViewModelBase
         "zookeeper-coordination" => "🔒 Release / Acquire",
         "p2p-chord-gossip" => $"📢 Gossip Push ({ShortName(GetSelectedOrFirstNode())})",
         "two-phase-commit-occ" => "⚔ OCC Conflict (Abort)",
+        "lsm-tree-leveldb" => "🪦 Delete (Tombstone)",
         _ => TargetWorkerActionLabel
     };
 
@@ -291,16 +294,18 @@ public partial class MainWindowViewModel : ViewModelBase
         "zookeeper-coordination" => "🛡 Session Expire + Fence",
         "p2p-chord-gossip" => "🧲 Gossip Pull Round",
         "two-phase-commit-occ" => "💥 Crash Mid-2PC (Block)",
+        "lsm-tree-leveldb" => "🔍 Get Key (Bloom)",
         _ => DelayActionLabel
     };
 
     public string Action4Label => CurrentState.ScenarioId switch
     {
         "zookeeper-coordination" or "p2p-chord-gossip" or "two-phase-commit-occ" => TargetWorkerActionLabel,
+        "lsm-tree-leveldb" => "🗜 Compact L0 → L1",
         _ => DropActionLabel
     };
 
-    public bool ShowAction4 => CurrentState.ScenarioId is "task-scheduling" or "raft-leader-election" or "zookeeper-coordination" or "p2p-chord-gossip" or "two-phase-commit-occ";
+    public bool ShowAction4 => CurrentState.ScenarioId is "task-scheduling" or "raft-leader-election" or "zookeeper-coordination" or "p2p-chord-gossip" or "two-phase-commit-occ" or "lsm-tree-leveldb";
 
     public string BreadcrumbText => CurrentLevel switch
     {
@@ -366,6 +371,7 @@ public partial class MainWindowViewModel : ViewModelBase
             "global-snapshots" => CurrentState.Nodes.FirstOrDefault(n => n.Id == "acct-b")?.Id ?? CurrentState.Nodes.FirstOrDefault()?.Id,
             "zookeeper-coordination" => CurrentState.Nodes.FirstOrDefault(n => n.Id == "zk-leader")?.Id ?? CurrentState.Nodes.FirstOrDefault()?.Id,
             "two-phase-commit-occ" => CurrentState.Nodes.FirstOrDefault(n => n.Id == "tx-coord")?.Id ?? CurrentState.Nodes.FirstOrDefault()?.Id,
+            "lsm-tree-leveldb" => CurrentState.Nodes.FirstOrDefault(n => n.Id == "lsm-l0")?.Id ?? CurrentState.Nodes.FirstOrDefault()?.Id,
             _ => CurrentState.Nodes.FirstOrDefault()?.Id
         };
 
@@ -384,6 +390,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 "zookeeper-coordination" => "Press Play (Space) to watch ZAB Quorum locks & Watches — then test Config CAS or Session Expire + Fence.",
                 "p2p-chord-gossip" => "Press Play (Space) to trace Lookup(42) & wrap-around Lookup(60) — then try Gossip Push/Pull or crash Peer N45.",
                 "two-phase-commit-occ" => "Press Play (Space) to run T1 ($100 A→B) via 2PC + OCC — then test OCC Conflict or Crash Mid-2PC Blocking.",
+                "lsm-tree-leveldb" => "Press Play (Space) to flush MemTable → L0 & test Bloom Filter — then click 'Compact L0 → L1' for Min-Heap K-Way Merge.",
                 _ => "Press Play (Space) or Step (N) to trace Job J1 through the cluster."
             };
     }
@@ -631,6 +638,11 @@ public partial class MainWindowViewModel : ViewModelBase
                 if (!IsPlaying) StepSimulation();
                 break;
 
+            case "lsm-tree-leveldb":
+                _engine.DispatchAction(new LsmPutAction());
+                if (!IsPlaying) StepSimulation();
+                break;
+
             default:
                 SubmitJob();
                 break;
@@ -692,6 +704,11 @@ public partial class MainWindowViewModel : ViewModelBase
                 if (!IsPlaying) StepSimulation();
                 break;
 
+            case "lsm-tree-leveldb":
+                _engine.DispatchAction(new LsmDeleteAction());
+                if (!IsPlaying) StepSimulation();
+                break;
+
             default:
                 ToggleCrashTargetWorker();
                 break;
@@ -724,6 +741,13 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        if (CurrentState.ScenarioId == "lsm-tree-leveldb")
+        {
+            _engine.DispatchAction(new LsmGetAction());
+            if (!IsPlaying) StepSimulation();
+            return;
+        }
+
         DelayNextMessage();
     }
 
@@ -735,6 +759,13 @@ public partial class MainWindowViewModel : ViewModelBase
         if (CurrentState.ScenarioId is "zookeeper-coordination" or "p2p-chord-gossip" or "two-phase-commit-occ")
         {
             ToggleCrashTargetWorker();
+            return;
+        }
+
+        if (CurrentState.ScenarioId == "lsm-tree-leveldb")
+        {
+            _engine.DispatchAction(new LsmCompactAction());
+            if (!IsPlaying) StepSimulation();
             return;
         }
 
@@ -1631,6 +1662,13 @@ public partial class MainWindowViewModel : ViewModelBase
         SimulationEventType.TwoPcAborted => ("↩ 2PC Abort", "#D9534F"),
         SimulationEventType.ParticipantUncertainBlocked => ("⛔ 2PC Blocked", "#D9822B"),
         SimulationEventType.CoordinatorRecoveredUnblocked => ("💚 Unblocked", "#2E9E63"),
+        SimulationEventType.WalAppended => ("📜 WAL Append", "#2B7DE9"),
+        SimulationEventType.MemTableInserted => ("⚡ MemTable", "#2E9E63"),
+        SimulationEventType.TombstoneWritten => ("🪦 Tombstone", "#D9534F"),
+        SimulationEventType.SstableFlushed => ("💾 Flush L0", "#D9822B"),
+        SimulationEventType.BloomFilterSkipped => ("🛡 Bloom Skip", "#7C4DFF"),
+        SimulationEventType.LsmReadResolved => ("🔍 Read Hit", "#2E9E63"),
+        SimulationEventType.CompactionCompleted => ("🗜 Compacted", "#2E9E63"),
         _ => (type.ToString(), "#646D7C")
     };
 

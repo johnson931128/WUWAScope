@@ -342,4 +342,21 @@ public sealed class MainWindowViewModelTests
         vm.SelectModuleCommand.Execute("tx-server-x-occ");
         Assert.Equal(NavigationLevel.Module, vm.CurrentLevel);
     }
+
+    [Fact]
+    public void LevelDbLsmScenario_LoadsSixNodesAndRunsPutAndCompact()
+    {
+        var vm = new MainWindowViewModel(new DiscreteEventSimulationEngine(seed: 42));
+        vm.SelectScenarioCommand.Execute("lsm-tree-leveldb");
+
+        Assert.Equal("lsm-tree-leveldb", vm.CurrentState.ScenarioId);
+        Assert.Equal(6, vm.ClusterNodes.Count);
+        Assert.Contains("Put Key", vm.Action1Label);
+        Assert.Contains("Compact", vm.Action4Label);
+
+        vm.OpenNodeCommand.Execute("lsm-l0");
+        Assert.Equal(NavigationLevel.Node, vm.CurrentLevel);
+        vm.SelectModuleCommand.Execute("lsm-l0-bloom");
+        Assert.Equal(NavigationLevel.Module, vm.CurrentLevel);
+    }
 }

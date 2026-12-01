@@ -64,6 +64,15 @@ public sealed record TriggerGossipPullAction : UserAction;
 // Chapter 05: 2PC + OCC Distributed Transactions actions
 public sealed record StartTwoPcTransferAction(int Amount = 100, bool InjectOccConflict = false, bool CrashCoordinatorMidPhase = false) : UserAction;
 
+// Chapter 06: LevelDB LSM-Tree actions
+public sealed record LsmPutAction(int? ExplicitKey = null, string? ExplicitValue = null) : UserAction;
+
+public sealed record LsmDeleteAction(int? ExplicitKey = null) : UserAction;
+
+public sealed record LsmGetAction(int? ExplicitKey = null) : UserAction;
+
+public sealed record LsmCompactAction : UserAction;
+
 public sealed record StepResult(
     bool Executed,
     EventRecord? Event,

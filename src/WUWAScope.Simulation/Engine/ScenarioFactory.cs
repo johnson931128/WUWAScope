@@ -16,6 +16,7 @@ public static class ScenarioFactory
         "zookeeper-coordination" => new ZooKeeperEngine(seed),
         "p2p-chord-gossip" => new P2PChordGossipEngine(seed),
         "two-phase-commit-occ" => new TwoPhaseCommitOccEngine(seed),
+        "lsm-tree-leveldb" => new LevelDbLsmEngine(seed),
         _ => throw new ArgumentException($"Unknown scenario ID: '{scenarioId}'.", nameof(scenarioId))
     };
 }

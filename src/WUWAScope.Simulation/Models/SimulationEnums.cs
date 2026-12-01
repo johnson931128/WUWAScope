@@ -81,7 +81,11 @@ public enum MessageKind
     TwoPcVoteNo,
     TwoPcCommit,
     TwoPcAbort,
-    TwoPcAck
+    TwoPcAck,
+    WalWrite,
+    MemFlush,
+    BloomRead,
+    CompactMerge
 }
 
 public enum MessageDeliveryStatus
@@ -179,5 +183,14 @@ public enum SimulationEventType
     TwoPcCommitted,
     TwoPcAborted,
     ParticipantUncertainBlocked,
-    CoordinatorRecoveredUnblocked
+    CoordinatorRecoveredUnblocked,
+
+    // Chapter 06: LevelDB LSM-Tree (WAL, MemTable, Bloom Filter & Compaction)
+    WalAppended,
+    MemTableInserted,
+    TombstoneWritten,
+    SstableFlushed,
+    BloomFilterSkipped,
+    LsmReadResolved,
+    CompactionCompleted
 }

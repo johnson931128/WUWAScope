@@ -23,6 +23,9 @@ public static class ScenarioCatalog
     public const string ConsistencyTxUrl =
         "https://github.com/johnson931128/Distributed-System/blob/main/notes/05-consistency-replication-transactions.md";
 
+    public const string LevelDbHBaseUrl =
+        "https://github.com/johnson931128/Distributed-System/blob/main/notes/06-leveldb-hbase.md";
+
     public static IReadOnlyList<ScenarioDescriptor> All { get; } =
     [
         new ScenarioDescriptor(
@@ -80,7 +83,15 @@ public static class ScenarioCatalog
             IsAvailable: true,
             TheoryNoteTitle: "Chapter 05 — Consistency, Replication & 2PC + OCC",
             TheoryNoteUrl: ConsistencyTxUrl,
-            SimplificationsNote: "Teaching model based on Distributed-System notes/05 §6.1–§6.3 (P153–P154): 2 sharded participants (Server X & Y) + 1 2PC Coordinator combining Phase 1 OCC backward validation with Phase 2 Update, plus Coordinator-crash Uncertain-State blocking. Real systems often replicate the coordinator via Raft/Paxos.")
+            SimplificationsNote: "Teaching model based on Distributed-System notes/05 §6.1–§6.3 (P153–P154): 2 sharded participants (Server X & Y) + 1 2PC Coordinator combining Phase 1 OCC backward validation with Phase 2 Update, plus Coordinator-crash Uncertain-State blocking. Real systems often replicate the coordinator via Raft/Paxos."),
+        new ScenarioDescriptor(
+            Id: "lsm-tree-leveldb",
+            Title: "Ch 06 · LevelDB LSM-Tree (WAL, Bloom & Compaction)",
+            ShortSummary: "Trace sequential WAL + MemTable writes (M=3), L0 SSTable flushes, Tombstone deletes, zero-false-negative Bloom Filter skips, and Min-Heap K-Way Merge Compaction into disjoint L1 files.",
+            IsAvailable: true,
+            TheoryNoteTitle: "Chapter 06 — LevelDB LSM-Tree, Bloom Filters & Compaction",
+            TheoryNoteUrl: LevelDbHBaseUrl,
+            SimplificationsNote: "Teaching model based on Distributed-System notes/06 §2–§4 (P162–P173): MemTable capacity M=3 keys, 64-bit k=3 Bloom Filters (strictly 0 false negatives), L0 overlapping runs, and single-step Min-Heap K-Way Merge into disjoint L1 ranges. Multi-level L2..L6 & HBase .META. caching are documented in the notes.")
     ];
 }
 
