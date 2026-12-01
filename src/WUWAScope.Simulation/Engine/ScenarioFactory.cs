@@ -15,6 +15,7 @@ public static class ScenarioFactory
         "raft-leader-election" => new RaftElectionEngine(seed),
         "zookeeper-coordination" => new ZooKeeperEngine(seed),
         "p2p-chord-gossip" => new P2PChordGossipEngine(seed),
+        "two-phase-commit-occ" => new TwoPhaseCommitOccEngine(seed),
         _ => throw new ArgumentException($"Unknown scenario ID: '{scenarioId}'.", nameof(scenarioId))
     };
 }

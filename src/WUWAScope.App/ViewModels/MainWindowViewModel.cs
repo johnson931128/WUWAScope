@@ -194,6 +194,7 @@ public partial class MainWindowViewModel : ViewModelBase
         "raft-leader-election" => "ⓘ Teaching Raft · election & quorum only (hover for details)",
         "zookeeper-coordination" => "ⓘ Teaching ZooKeeper · Epoch 7 ZAB, one-shot Watch & Fencing (hover for details)",
         "p2p-chord-gossip" => "ⓘ Teaching Chord & Gossip · m=6 ring {0,10,20,32,45,55} (hover for details)",
+        "two-phase-commit-occ" => "ⓘ Teaching 2PC + OCC · A=$500 + B=$200 = $700 conserved (hover for details)",
         _ => "ⓘ Teaching simulator · simulated metrics only (hover for details)"
     };
 
@@ -270,6 +271,7 @@ public partial class MainWindowViewModel : ViewModelBase
         "raft-leader-election" => TargetWorkerActionLabel,
         "zookeeper-coordination" => "📝 Config CAS Race",
         "p2p-chord-gossip" => $"🔍 Lookup(42) ({ShortName(GetSelectedOrFirstNode())})",
+        "two-phase-commit-occ" => "💸 Transfer $100 (2PC)",
         _ => "+ Submit Job"
     };
 
@@ -280,6 +282,7 @@ public partial class MainWindowViewModel : ViewModelBase
         "raft-leader-election" => $"⏱ Timeout ({ResolveTimeoutTargetRaftNode()?.Name ?? "Node 1"})",
         "zookeeper-coordination" => "🔒 Release / Acquire",
         "p2p-chord-gossip" => $"📢 Gossip Push ({ShortName(GetSelectedOrFirstNode())})",
+        "two-phase-commit-occ" => "⚔ OCC Conflict (Abort)",
         _ => TargetWorkerActionLabel
     };
 
@@ -287,16 +290,17 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         "zookeeper-coordination" => "🛡 Session Expire + Fence",
         "p2p-chord-gossip" => "🧲 Gossip Pull Round",
+        "two-phase-commit-occ" => "💥 Crash Mid-2PC (Block)",
         _ => DelayActionLabel
     };
 
     public string Action4Label => CurrentState.ScenarioId switch
     {
-        "zookeeper-coordination" or "p2p-chord-gossip" => TargetWorkerActionLabel,
+        "zookeeper-coordination" or "p2p-chord-gossip" or "two-phase-commit-occ" => TargetWorkerActionLabel,
         _ => DropActionLabel
     };
 
-    public bool ShowAction4 => CurrentState.ScenarioId is "task-scheduling" or "raft-leader-election" or "zookeeper-coordination" or "p2p-chord-gossip";
+    public bool ShowAction4 => CurrentState.ScenarioId is "task-scheduling" or "raft-leader-election" or "zookeeper-coordination" or "p2p-chord-gossip" or "two-phase-commit-occ";
 
     public string BreadcrumbText => CurrentLevel switch
     {
@@ -361,6 +365,7 @@ public partial class MainWindowViewModel : ViewModelBase
             "task-scheduling" => CurrentState.Nodes.FirstOrDefault(n => n.Id == "coordinator")?.Id ?? CurrentState.Nodes.FirstOrDefault()?.Id,
             "global-snapshots" => CurrentState.Nodes.FirstOrDefault(n => n.Id == "acct-b")?.Id ?? CurrentState.Nodes.FirstOrDefault()?.Id,
             "zookeeper-coordination" => CurrentState.Nodes.FirstOrDefault(n => n.Id == "zk-leader")?.Id ?? CurrentState.Nodes.FirstOrDefault()?.Id,
+            "two-phase-commit-occ" => CurrentState.Nodes.FirstOrDefault(n => n.Id == "tx-coord")?.Id ?? CurrentState.Nodes.FirstOrDefault()?.Id,
             _ => CurrentState.Nodes.FirstOrDefault()?.Id
         };
 
@@ -378,6 +383,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 "raft-leader-election" => "Press Play (Space) to elect a Leader — then crash it to test failover.",
                 "zookeeper-coordination" => "Press Play (Space) to watch ZAB Quorum locks & Watches — then test Config CAS or Session Expire + Fence.",
                 "p2p-chord-gossip" => "Press Play (Space) to trace Lookup(42) & wrap-around Lookup(60) — then try Gossip Push/Pull or crash Peer N45.",
+                "two-phase-commit-occ" => "Press Play (Space) to run T1 ($100 A→B) via 2PC + OCC — then test OCC Conflict or Crash Mid-2PC Blocking.",
                 _ => "Press Play (Space) or Step (N) to trace Job J1 through the cluster."
             };
     }
@@ -620,6 +626,11 @@ public partial class MainWindowViewModel : ViewModelBase
                 }
                 break;
 
+            case "two-phase-commit-occ":
+                _engine.DispatchAction(new StartTwoPcTransferAction(100, InjectOccConflict: false, CrashCoordinatorMidPhase: false));
+                if (!IsPlaying) StepSimulation();
+                break;
+
             default:
                 SubmitJob();
                 break;
@@ -676,6 +687,11 @@ public partial class MainWindowViewModel : ViewModelBase
                 }
                 break;
 
+            case "two-phase-commit-occ":
+                _engine.DispatchAction(new StartTwoPcTransferAction(100, InjectOccConflict: true, CrashCoordinatorMidPhase: false));
+                if (!IsPlaying) StepSimulation();
+                break;
+
             default:
                 ToggleCrashTargetWorker();
                 break;
@@ -701,6 +717,13 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        if (CurrentState.ScenarioId == "two-phase-commit-occ")
+        {
+            _engine.DispatchAction(new StartTwoPcTransferAction(100, InjectOccConflict: false, CrashCoordinatorMidPhase: true));
+            if (!IsPlaying) StepSimulation();
+            return;
+        }
+
         DelayNextMessage();
     }
 
@@ -709,7 +732,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (!CanRunLivePlayback) return;
 
-        if (CurrentState.ScenarioId is "zookeeper-coordination" or "p2p-chord-gossip")
+        if (CurrentState.ScenarioId is "zookeeper-coordination" or "p2p-chord-gossip" or "two-phase-commit-occ")
         {
             ToggleCrashTargetWorker();
             return;
@@ -1034,6 +1057,11 @@ public partial class MainWindowViewModel : ViewModelBase
 
             return CurrentState.Nodes.FirstOrDefault(n => n.Id == "peer-45")
                    ?? CurrentState.Nodes.FirstOrDefault(n => n.Role == NodeRole.PeerNode);
+        }
+
+        if (CurrentState.ScenarioId == "two-phase-commit-occ")
+        {
+            return CurrentState.Nodes.FirstOrDefault(n => n.Id == "tx-coord");
         }
 
         if (FindNode(SelectedNodeId) is { Role: NodeRole.Worker } selectedWorker)
@@ -1595,6 +1623,14 @@ public partial class MainWindowViewModel : ViewModelBase
         SimulationEventType.GossipPushed => ("📤 Gossip Push", "#2B7DE9"),
         SimulationEventType.GossipPulled => ("🧲 Gossip Pull", "#7C4DFF"),
         SimulationEventType.GossipConverged => ("✅ Converged", "#2E9E63"),
+        SimulationEventType.TxStarted => ("💸 Start Tx", "#2B7DE9"),
+        SimulationEventType.TwoPcPrepareSent => ("📋 Prepare?", "#7C4DFF"),
+        SimulationEventType.OccValidationPassed => ("✓ OCC Vote YES", "#2E9E63"),
+        SimulationEventType.OccValidationFailed => ("✕ OCC Vote NO", "#D9534F"),
+        SimulationEventType.TwoPcCommitted => ("✅ 2PC Commit", "#2E9E63"),
+        SimulationEventType.TwoPcAborted => ("↩ 2PC Abort", "#D9534F"),
+        SimulationEventType.ParticipantUncertainBlocked => ("⛔ 2PC Blocked", "#D9822B"),
+        SimulationEventType.CoordinatorRecoveredUnblocked => ("💚 Unblocked", "#2E9E63"),
         _ => (type.ToString(), "#646D7C")
     };
 

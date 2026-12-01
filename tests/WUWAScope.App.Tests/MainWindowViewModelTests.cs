@@ -324,4 +324,22 @@ public sealed class MainWindowViewModelTests
         Assert.Equal(NavigationLevel.Module, vm.CurrentLevel);
         Assert.Equal(6, vm.InspectorQueueItems.Count);
     }
+
+    [Fact]
+    public void TwoPhaseCommitOccScenario_LoadsFourNodesAndRunsConflictAndBlockingActions()
+    {
+        var vm = new MainWindowViewModel(new DiscreteEventSimulationEngine(seed: 42));
+        vm.SelectScenarioCommand.Execute("two-phase-commit-occ");
+
+        Assert.Equal("two-phase-commit-occ", vm.CurrentState.ScenarioId);
+        Assert.Equal(4, vm.ClusterNodes.Count);
+        Assert.Contains("Transfer", vm.Action1Label);
+        Assert.Contains("OCC Conflict", vm.Action2Label);
+        Assert.Contains("Crash Mid-2PC", vm.Action3Label);
+
+        vm.OpenNodeCommand.Execute("tx-server-x");
+        Assert.Equal(NavigationLevel.Node, vm.CurrentLevel);
+        vm.SelectModuleCommand.Execute("tx-server-x-occ");
+        Assert.Equal(NavigationLevel.Module, vm.CurrentLevel);
+    }
 }

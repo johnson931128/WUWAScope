@@ -20,6 +20,9 @@ public static class ScenarioCatalog
     public const string P2PGossipUrl =
         "https://github.com/johnson931128/Distributed-System/blob/main/notes/04-peer-to-peer-gossip.md";
 
+    public const string ConsistencyTxUrl =
+        "https://github.com/johnson931128/Distributed-System/blob/main/notes/05-consistency-replication-transactions.md";
+
     public static IReadOnlyList<ScenarioDescriptor> All { get; } =
     [
         new ScenarioDescriptor(
@@ -69,7 +72,15 @@ public static class ScenarioCatalog
             IsAvailable: true,
             TheoryNoteTitle: "Chapter 04 — P2P, Gossip & Chord DHT",
             TheoryNoteUrl: P2PGossipUrl,
-            SimplificationsNote: "Teaching model based on Distributed-System notes/04 §3 & §6–§7: fixed m=6 ring (0..63) with exact lecture peers {0,10,20,32,45,55}, live finger tables recomputed cleanly on crash/recovery, and discrete Push/Pull gossip rounds. Concurrent multi-node churn edge cases (Zave) are noted in the lecture reference.")
+            SimplificationsNote: "Teaching model based on Distributed-System notes/04 §3 & §6–§7: fixed m=6 ring (0..63) with exact lecture peers {0,10,20,32,45,55}, live finger tables recomputed cleanly on crash/recovery, and discrete Push/Pull gossip rounds. Concurrent multi-node churn edge cases (Zave) are noted in the lecture reference."),
+        new ScenarioDescriptor(
+            Id: "two-phase-commit-occ",
+            Title: "Ch 05 · 2PC + OCC Distributed Transactions",
+            ShortSummary: "Run an atomic $100 transfer across Server X (A=$500) and Server Y (B=$200) conserving $700: test unanimous 2PC + OCC validation, OCC conflict rollback, and Coordinator crash blocking.",
+            IsAvailable: true,
+            TheoryNoteTitle: "Chapter 05 — Consistency, Replication & 2PC + OCC",
+            TheoryNoteUrl: ConsistencyTxUrl,
+            SimplificationsNote: "Teaching model based on Distributed-System notes/05 §6.1–§6.3 (P153–P154): 2 sharded participants (Server X & Y) + 1 2PC Coordinator combining Phase 1 OCC backward validation with Phase 2 Update, plus Coordinator-crash Uncertain-State blocking. Real systems often replicate the coordinator via Raft/Paxos.")
     ];
 }
 

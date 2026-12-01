@@ -75,7 +75,13 @@ public enum MessageKind
     ChordLookup,
     ChordReply,
     GossipPush,
-    GossipPull
+    GossipPull,
+    TwoPcPrepare,
+    TwoPcVoteYes,
+    TwoPcVoteNo,
+    TwoPcCommit,
+    TwoPcAbort,
+    TwoPcAck
 }
 
 public enum MessageDeliveryStatus
@@ -163,5 +169,15 @@ public enum SimulationEventType
     GossipRumorSeeded,
     GossipPushed,
     GossipPulled,
-    GossipConverged
+    GossipConverged,
+
+    // Chapter 05: Consistency, 2PC + OCC Transactions
+    TxStarted,
+    TwoPcPrepareSent,
+    OccValidationPassed,
+    OccValidationFailed,
+    TwoPcCommitted,
+    TwoPcAborted,
+    ParticipantUncertainBlocked,
+    CoordinatorRecoveredUnblocked
 }

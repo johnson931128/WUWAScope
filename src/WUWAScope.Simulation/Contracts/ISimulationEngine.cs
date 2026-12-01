@@ -61,6 +61,9 @@ public sealed record TriggerGossipPushAction(string SeedNodeId) : UserAction;
 
 public sealed record TriggerGossipPullAction : UserAction;
 
+// Chapter 05: 2PC + OCC Distributed Transactions actions
+public sealed record StartTwoPcTransferAction(int Amount = 100, bool InjectOccConflict = false, bool CrashCoordinatorMidPhase = false) : UserAction;
+
 public sealed record StepResult(
     bool Executed,
     EventRecord? Event,
