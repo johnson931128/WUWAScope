@@ -1,6 +1,6 @@
 # WUWAScope — Product Specification (v0.2)
 
-- **Status:** Phase 2 complete (4 playable pure-C# scenarios: Task Scheduling, Logical Clocks, Global Snapshots, Teaching Raft); Phase 3 advanced lab tools are next
+- **Status:** Full course syllabus (Chapters 00–09) implemented — 11 playable pure-C# scenarios & 65 passing xUnit tests; Phase 3 advanced lab tools are next
 - **Tech stack:** Local desktop app built with **C# (.NET) + Avalonia UI**
 - **Project overview:** [README.md](../README.md)
 - **Engineering & agent rules:** [AGENTS.md](../AGENTS.md)

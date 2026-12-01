@@ -8,10 +8,11 @@
 
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?style=flat-square&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![Avalonia UI](https://img.shields.io/badge/Avalonia%20UI-11.3-8B44AC?style=flat-square)](https://avaloniaui.net/)
-[![Tests](https://img.shields.io/badge/xUnit%20Tests-28%20Passing-1E7B48?style=flat-square)](#quick-start)
+[![Scenarios](https://img.shields.io/badge/Scenarios-11%20(Ch%2000--09)-D9822B?style=flat-square)](#all-11-playable-scenarios-ch-00--09)
+[![Tests](https://img.shields.io/badge/xUnit%20Tests-65%20Passing-1E7B48?style=flat-square)](#quick-start)
 [![Mode](https://img.shields.io/badge/Metrics-100%25%20Simulated-2E6BD9?style=flat-square)](#theory-reference--honest-simulation)
 
-[Live Demo](#live-demo) · [4 Playable Scenarios](#4-playable-scenarios) · [Quick Start](#quick-start) · [Controls](#workspace--controls) · [Architecture](#architecture) · [Theory Notes](#theory-reference--honest-simulation)
+[Live Demo](#live-demo) · [11 Playable Scenarios](#all-11-playable-scenarios-ch-00--09) · [Quick Start](#quick-start) · [Controls](#workspace--controls) · [Architecture](#architecture) · [Theory Notes](#theory-reference--honest-simulation)
 
 </div>
 
@@ -49,9 +50,9 @@ Instead of staring at static architecture slides and guessing what happens acros
 
 ---
 
-## 4 Playable Scenarios
+## All 11 Playable Scenarios (Ch 00 – 09)
 
-All four scenarios run locally on pure-C# discrete-event engines and can be switched anytime from the top dropdown.
+All eleven scenarios run locally on pure-C# deterministic discrete-event engines and can be switched anytime from the top dropdown.
 
 <table>
   <tr>
@@ -64,7 +65,7 @@ All four scenarios run locally on pure-C# discrete-event engines and can be swit
     <td width="50%">
       <img src="docs/assets/scenario-logical-clocks.png" alt="Logical Clocks — Lamport and Vector" />
       <br />
-      <strong>2. Logical Clocks (Lamport &amp; Vector)</strong><br />
+      <strong>2. Ch 01 · Logical Clocks (Lamport &amp; Vector)</strong><br />
       3 asynchronous processes (<code>P1</code>, <code>P2</code>, <code>P3</code>) replaying the verified course timeline with Lamport counters (<code>L</code>), Vector timestamps (<code>V</code>), and concurrency (<code>∥</code>) detection.
     </td>
   </tr>
@@ -72,17 +73,29 @@ All four scenarios run locally on pure-C# discrete-event engines and can be swit
     <td width="50%">
       <img src="docs/assets/scenario-global-snapshots.png" alt="Global Snapshots — Chandy-Lamport" />
       <br />
-      <strong>3. Global Snapshots (Chandy-Lamport)</strong><br />
+      <strong>3. Ch 01 · Global Snapshots (Chandy-Lamport)</strong><br />
       3 bank accounts (<code>$500 + $200 + $300 = $1,000</code>) connected by strict FIFO channels. Purple Markers record local balances plus in-flight <code>$50</code> transfers so total money stays conserved.
     </td>
     <td width="50%">
       <img src="docs/assets/scenario-raft-election.png" alt="Leader Election — Teaching Raft" />
       <br />
-      <strong>4. Leader Election (Teaching Raft)</strong><br />
+      <strong>4. Ch 02 · Leader Election (Teaching Raft)</strong><br />
       5 voting servers needing a <em>Quorum</em> (strict majority of <code>3/5</code>) to elect a Leader. Explore randomized election timeouts, split votes, higher-term step-down, and leader crash failover.
     </td>
   </tr>
 </table>
+
+### Chapters 03 – 09 Interactive Labs
+
+| Chapter | Scenario (`--scenario <id>`) | Core Concepts & Interactive Fault Tests |
+| --- | --- | --- |
+| **Ch 03** | **ZooKeeper (ZAB, Watches & Fencing)** (`zookeeper-coordination`) | 3-server ZAB Quorum (`q=2/3`, Epoch 7 `zxid`), `/app/config` version CAS (`BadVersion`), ephemeral sequential locks with one-shot predecessor Watches, and External Storage **Fencing Tokens** rejecting stale writers. |
+| **Ch 04** | **P2P (Chord DHT & Gossip)** (`p2p-chord-gossip`) | Exact `m=6` Chord ring `{0,10,20,32,45,55}` with Finger Table shortcuts (`Lookup(42) → N0→N32→N45`, wrap-around `Lookup(60) → N0`), Successor List failover, and epidemic Push/Pull Gossip convergence. |
+| **Ch 05** | **2PC + OCC Distributed Transactions** (`two-phase-commit-occ`) | Atomic `$100` cross-server transfer (`A=$500 + B=$200 = $700` conserved), Phase 1 OCC backward validation, `Vote No → doAbort` rollback, and Coordinator-crash **Uncertain-State Blocking**. |
+| **Ch 06** | **LevelDB LSM-Tree (WAL, Bloom & Compaction)** (`lsm-tree-leveldb`) | Sequential `O_APPEND` WAL + sorted MemTable (`M=3`) freeze/flush to overlapping L0 SSTables, Tombstone deletes, **zero-false-negative Bloom Filter** skips, and Min-Heap K-Way Merge Compaction into disjoint L1 files. |
+| **Ch 07** | **HDFS Pipeline & Spark RDD Lineage** (`hdfs-spark-lineage`) | HDFS Rack-Aware 3-way Data Pipelining (`Rack 1 + 2× Rack 2`), NameNode Small-File RAM spike (`150 B/object`), and Spark Narrow-Dependency RDD Lineage recomputing **only** lost partitions on Executor crash. |
+| **Ch 08** | **Kafka Partitions, ISR & Consumer Groups** (`kafka-streaming-isr`) | Key-hashed per-partition total ordering (`Alice→P0`, `Bob→P1`), ISR replication (`acks=all` + `min.insync.replicas=2` vs `acks=1`), Leader failover, and exclusive Group A fetches via `sendfile()` Zero-Copy. |
+| **Ch 09** | **Blockchain PoW, Forks & Tamper Guard** (`blockchain-pow-fork`) | Real SHA-256 (`"00..."`) Nonce Proof-of-Work mining, 1-hash peer verification, competing PoW forks resolved via **Longest-Chain Reorg**, and cryptographic rejection & isolation of tampered blocks. |
 
 ---
 
@@ -94,7 +107,7 @@ All four scenarios run locally on pure-C# discrete-event engines and can be swit
 # 1. Build the solution
 dotnet build WUWAScope.slnx
 
-# 2. Run all 28 automated xUnit tests (engine invariants + ViewModel navigation)
+# 2. Run all 65 automated xUnit tests (engine invariants + ViewModel navigation)
 dotnet test WUWAScope.slnx
 
 # 3. Launch the desktop app
@@ -103,13 +116,16 @@ dotnet run --project src/WUWAScope.App
 
 ### Handy Launch Flags
 
-Jump straight into any lesson or internal view from the terminal:
+Jump straight into any chapter or internal view from the terminal:
 
 ```bash
-dotnet run --project src/WUWAScope.App -- --scenario task-scheduling --autoplay
-dotnet run --project src/WUWAScope.App -- --scenario logical-clocks --autoplay
-dotnet run --project src/WUWAScope.App -- --scenario global-snapshots --autoplay
-dotnet run --project src/WUWAScope.App -- --scenario raft-leader-election --autoplay
+dotnet run --project src/WUWAScope.App -- --scenario zookeeper-coordination --autoplay
+dotnet run --project src/WUWAScope.App -- --scenario p2p-chord-gossip --autoplay
+dotnet run --project src/WUWAScope.App -- --scenario two-phase-commit-occ --autoplay
+dotnet run --project src/WUWAScope.App -- --scenario lsm-tree-leveldb --autoplay
+dotnet run --project src/WUWAScope.App -- --scenario hdfs-spark-lineage --autoplay
+dotnet run --project src/WUWAScope.App -- --scenario kafka-streaming-isr --autoplay
+dotnet run --project src/WUWAScope.App -- --scenario blockchain-pow-fork --autoplay
 dotnet run --project src/WUWAScope.App -- --open-node coordinator
 ```
 
@@ -157,6 +173,13 @@ Verified course notes currently aligned with WUWAScope:
 - [00 — Course Introduction](https://github.com/johnson931128/Distributed-System/blob/main/notes/00-course-introduction.md)
 - [01 — Logical Clocks, Global States & Checkpointing](https://github.com/johnson931128/Distributed-System/blob/main/notes/01-logical-clocks-checkpointing.md)
 - [02 — Fault Tolerance, Paxos & Raft](https://github.com/johnson931128/Distributed-System/blob/main/notes/02-fault-tolerance-paxos-raft.md)
+- [03 — ZooKeeper: ZAB, Sessions, Watches & Fencing](https://github.com/johnson931128/Distributed-System/blob/main/notes/03-zookeeper.md)
+- [04 — P2P & Gossip (CAN, Chord & CFS)](https://github.com/johnson931128/Distributed-System/blob/main/notes/04-peer-to-peer-gossip.md)
+- [05 — Consistency, Replication & Transactions (2PC + OCC)](https://github.com/johnson931128/Distributed-System/blob/main/notes/05-consistency-replication-transactions.md)
+- [06 — LevelDB & HBase (LSM-Tree, Bloom Filters & Compaction)](https://github.com/johnson931128/Distributed-System/blob/main/notes/06-leveldb-hbase.md)
+- [07 — HDFS, MapReduce, YARN & Spark RDD Lineage](https://github.com/johnson931128/Distributed-System/blob/main/notes/07-hdfs-mapreduce-yarn-spark.md)
+- [08 — Apache Kafka & Stream Processing](https://github.com/johnson931128/Distributed-System/blob/main/notes/08-kafka-stream-processing.md)
+- [09 — Blockchain Foundations & PoW Consensus](https://github.com/johnson931128/Distributed-System/blob/main/notes/09-blockchain-foundations.md)
 
 ---
 
@@ -164,7 +187,7 @@ Verified course notes currently aligned with WUWAScope:
 
 - [x] **Phase 0 — Interactive Shell:** Native Avalonia desktop workspace, 2.5D isometric cluster/node canvas, and `Cluster → Node → Module` navigation.
 - [x] **Phase 1 — First Playable MVP:** Deterministic pure-C# Task Scheduling engine, smooth packet animations, worker crash/recovery, heartbeat timeouts, message delay/drop, and stale-result rejection.
-- [x] **Phase 2 — Theory-Linked Lessons:** Logical Clocks (Lamport & Vector), Global Snapshots (Chandy-Lamport), Teaching Raft Leader Election, streamlined canvas-first UI, and 28 automated tests.
+- [x] **Phase 2 — Full Course Syllabus (Ch 00 – 09):** All 11 playable scenarios covering Logical Clocks, Global Snapshots, Raft, ZooKeeper, P2P/Chord/Gossip, 2PC+OCC, LevelDB LSM-Tree, HDFS/Spark Lineage, Kafka/ISR, and Blockchain PoW — backed by 65 automated xUnit tests.
 - [ ] **Phase 3 — Advanced Lab Tools:** Network partitions, custom delay/drop profiles, timeline scrubbing, trace export/import, and policy comparisons.
 - [ ] **Phase 4 — Live Mode (Optional):** Ingest real local process events through a separate adapter without mixing live I/O into the pure simulation engine.
 
