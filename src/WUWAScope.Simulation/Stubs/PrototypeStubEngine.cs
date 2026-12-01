@@ -26,6 +26,9 @@ public static class ScenarioCatalog
     public const string LevelDbHBaseUrl =
         "https://github.com/johnson931128/Distributed-System/blob/main/notes/06-leveldb-hbase.md";
 
+    public const string HdfsSparkUrl =
+        "https://github.com/johnson931128/Distributed-System/blob/main/notes/07-hdfs-mapreduce-yarn-spark.md";
+
     public static IReadOnlyList<ScenarioDescriptor> All { get; } =
     [
         new ScenarioDescriptor(
@@ -91,7 +94,15 @@ public static class ScenarioCatalog
             IsAvailable: true,
             TheoryNoteTitle: "Chapter 06 — LevelDB LSM-Tree, Bloom Filters & Compaction",
             TheoryNoteUrl: LevelDbHBaseUrl,
-            SimplificationsNote: "Teaching model based on Distributed-System notes/06 §2–§4 (P162–P173): MemTable capacity M=3 keys, 64-bit k=3 Bloom Filters (strictly 0 false negatives), L0 overlapping runs, and single-step Min-Heap K-Way Merge into disjoint L1 ranges. Multi-level L2..L6 & HBase .META. caching are documented in the notes.")
+            SimplificationsNote: "Teaching model based on Distributed-System notes/06 §2–§4 (P162–P173): MemTable capacity M=3 keys, 64-bit k=3 Bloom Filters (strictly 0 false negatives), L0 overlapping runs, and single-step Min-Heap K-Way Merge into disjoint L1 ranges. Multi-level L2..L6 & HBase .META. caching are documented in the notes."),
+        new ScenarioDescriptor(
+            Id: "hdfs-spark-lineage",
+            Title: "Ch 07 · HDFS Pipeline & Spark RDD Lineage",
+            ShortSummary: "Stream 128 MB blocks through HDFS Rack-Aware 3-way pipelining (Rack 1 + 2× Rack 2), stress NameNode RAM with small files (150 B/obj), and watch Spark recompute only lost Narrow Lineage partitions.",
+            IsAvailable: true,
+            TheoryNoteTitle: "Chapter 07 — HDFS, MapReduce, YARN & Spark RDD Lineage",
+            TheoryNoteUrl: HdfsSparkUrl,
+            SimplificationsNote: "Teaching model based on Distributed-System notes/07 §2 & §5 (P189–P193, P207–P208): 1 NameNode + 3 co-located DataNode/Executor machines across 2 racks showing Rack-Aware RF=3 pipelining, NameNode 150 B/obj RAM accounting, and Narrow Dependency (filter→map) localized partition recovery.")
     ];
 }
 

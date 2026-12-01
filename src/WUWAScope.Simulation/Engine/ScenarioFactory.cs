@@ -17,6 +17,7 @@ public static class ScenarioFactory
         "p2p-chord-gossip" => new P2PChordGossipEngine(seed),
         "two-phase-commit-occ" => new TwoPhaseCommitOccEngine(seed),
         "lsm-tree-leveldb" => new LevelDbLsmEngine(seed),
+        "hdfs-spark-lineage" => new HdfsSparkLineageEngine(seed),
         _ => throw new ArgumentException($"Unknown scenario ID: '{scenarioId}'.", nameof(scenarioId))
     };
 }

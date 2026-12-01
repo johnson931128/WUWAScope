@@ -196,6 +196,7 @@ public partial class MainWindowViewModel : ViewModelBase
         "p2p-chord-gossip" => "ⓘ Teaching Chord & Gossip · m=6 ring {0,10,20,32,45,55} (hover for details)",
         "two-phase-commit-occ" => "ⓘ Teaching 2PC + OCC · A=$500 + B=$200 = $700 conserved (hover for details)",
         "lsm-tree-leveldb" => "ⓘ Teaching LevelDB LSM-Tree · M=3 MemTable, 64-bit Bloom & Min-Heap K-Way Merge (hover for details)",
+        "hdfs-spark-lineage" => "ⓘ Teaching HDFS & Spark · Rack-Aware RF=3 Pipeline & Narrow Lineage Recovery (hover for details)",
         _ => "ⓘ Teaching simulator · simulated metrics only (hover for details)"
     };
 
@@ -274,6 +275,7 @@ public partial class MainWindowViewModel : ViewModelBase
         "p2p-chord-gossip" => $"🔍 Lookup(42) ({ShortName(GetSelectedOrFirstNode())})",
         "two-phase-commit-occ" => "💸 Transfer $100 (2PC)",
         "lsm-tree-leveldb" => "✍ Put Key (WAL+Mem)",
+        "hdfs-spark-lineage" => "📦 Write HDFS Block",
         _ => "+ Submit Job"
     };
 
@@ -286,6 +288,7 @@ public partial class MainWindowViewModel : ViewModelBase
         "p2p-chord-gossip" => $"📢 Gossip Push ({ShortName(GetSelectedOrFirstNode())})",
         "two-phase-commit-occ" => "⚔ OCC Conflict (Abort)",
         "lsm-tree-leveldb" => "🪦 Delete (Tombstone)",
+        "hdfs-spark-lineage" => "⚡ Spark RDD Stage",
         _ => TargetWorkerActionLabel
     };
 
@@ -295,6 +298,7 @@ public partial class MainWindowViewModel : ViewModelBase
         "p2p-chord-gossip" => "🧲 Gossip Pull Round",
         "two-phase-commit-occ" => "💥 Crash Mid-2PC (Block)",
         "lsm-tree-leveldb" => "🔍 Get Key (Bloom)",
+        "hdfs-spark-lineage" => TargetWorkerActionLabel,
         _ => DelayActionLabel
     };
 
@@ -302,10 +306,11 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         "zookeeper-coordination" or "p2p-chord-gossip" or "two-phase-commit-occ" => TargetWorkerActionLabel,
         "lsm-tree-leveldb" => "🗜 Compact L0 → L1",
+        "hdfs-spark-lineage" => "🗂 +100k Small Files",
         _ => DropActionLabel
     };
 
-    public bool ShowAction4 => CurrentState.ScenarioId is "task-scheduling" or "raft-leader-election" or "zookeeper-coordination" or "p2p-chord-gossip" or "two-phase-commit-occ" or "lsm-tree-leveldb";
+    public bool ShowAction4 => CurrentState.ScenarioId is "task-scheduling" or "raft-leader-election" or "zookeeper-coordination" or "p2p-chord-gossip" or "two-phase-commit-occ" or "lsm-tree-leveldb" or "hdfs-spark-lineage";
 
     public string BreadcrumbText => CurrentLevel switch
     {
@@ -372,6 +377,7 @@ public partial class MainWindowViewModel : ViewModelBase
             "zookeeper-coordination" => CurrentState.Nodes.FirstOrDefault(n => n.Id == "zk-leader")?.Id ?? CurrentState.Nodes.FirstOrDefault()?.Id,
             "two-phase-commit-occ" => CurrentState.Nodes.FirstOrDefault(n => n.Id == "tx-coord")?.Id ?? CurrentState.Nodes.FirstOrDefault()?.Id,
             "lsm-tree-leveldb" => CurrentState.Nodes.FirstOrDefault(n => n.Id == "lsm-l0")?.Id ?? CurrentState.Nodes.FirstOrDefault()?.Id,
+            "hdfs-spark-lineage" => CurrentState.Nodes.FirstOrDefault(n => n.Id == "hs-namenode")?.Id ?? CurrentState.Nodes.FirstOrDefault()?.Id,
             _ => CurrentState.Nodes.FirstOrDefault()?.Id
         };
 
@@ -391,6 +397,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 "p2p-chord-gossip" => "Press Play (Space) to trace Lookup(42) & wrap-around Lookup(60) — then try Gossip Push/Pull or crash Peer N45.",
                 "two-phase-commit-occ" => "Press Play (Space) to run T1 ($100 A→B) via 2PC + OCC — then test OCC Conflict or Crash Mid-2PC Blocking.",
                 "lsm-tree-leveldb" => "Press Play (Space) to flush MemTable → L0 & test Bloom Filter — then click 'Compact L0 → L1' for Min-Heap K-Way Merge.",
+                "hdfs-spark-lineage" => "Press Play (Space) to watch HDFS RF=3 Pipeline & Spark RDD Stage — then crash Node 2 (R2) to trigger Narrow Lineage recovery!",
                 _ => "Press Play (Space) or Step (N) to trace Job J1 through the cluster."
             };
     }
@@ -643,6 +650,11 @@ public partial class MainWindowViewModel : ViewModelBase
                 if (!IsPlaying) StepSimulation();
                 break;
 
+            case "hdfs-spark-lineage":
+                _engine.DispatchAction(new HdfsWriteBlockAction());
+                if (!IsPlaying) StepSimulation();
+                break;
+
             default:
                 SubmitJob();
                 break;
@@ -709,6 +721,11 @@ public partial class MainWindowViewModel : ViewModelBase
                 if (!IsPlaying) StepSimulation();
                 break;
 
+            case "hdfs-spark-lineage":
+                _engine.DispatchAction(new RunSparkLineageAction());
+                if (!IsPlaying) StepSimulation();
+                break;
+
             default:
                 ToggleCrashTargetWorker();
                 break;
@@ -748,6 +765,12 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        if (CurrentState.ScenarioId == "hdfs-spark-lineage")
+        {
+            ToggleCrashTargetWorker();
+            return;
+        }
+
         DelayNextMessage();
     }
 
@@ -765,6 +788,13 @@ public partial class MainWindowViewModel : ViewModelBase
         if (CurrentState.ScenarioId == "lsm-tree-leveldb")
         {
             _engine.DispatchAction(new LsmCompactAction());
+            if (!IsPlaying) StepSimulation();
+            return;
+        }
+
+        if (CurrentState.ScenarioId == "hdfs-spark-lineage")
+        {
+            _engine.DispatchAction(new HdfsSmallFilesBurstAction(100_000));
             if (!IsPlaying) StepSimulation();
             return;
         }
@@ -1093,6 +1123,17 @@ public partial class MainWindowViewModel : ViewModelBase
         if (CurrentState.ScenarioId == "two-phase-commit-occ")
         {
             return CurrentState.Nodes.FirstOrDefault(n => n.Id == "tx-coord");
+        }
+
+        if (CurrentState.ScenarioId == "hdfs-spark-lineage")
+        {
+            if (FindNode(SelectedNodeId) is { Role: NodeRole.StorageNode } selectedDn)
+            {
+                return selectedDn;
+            }
+
+            return CurrentState.Nodes.FirstOrDefault(n => n.Id == "hs-dn2")
+                   ?? CurrentState.Nodes.FirstOrDefault(n => n.Role == NodeRole.StorageNode);
         }
 
         if (FindNode(SelectedNodeId) is { Role: NodeRole.Worker } selectedWorker)
@@ -1669,6 +1710,13 @@ public partial class MainWindowViewModel : ViewModelBase
         SimulationEventType.BloomFilterSkipped => ("🛡 Bloom Skip", "#7C4DFF"),
         SimulationEventType.LsmReadResolved => ("🔍 Read Hit", "#2E9E63"),
         SimulationEventType.CompactionCompleted => ("🗜 Compacted", "#2E9E63"),
+        SimulationEventType.HdfsBlockAllocated => ("📋 Alloc Block", "#7C4DFF"),
+        SimulationEventType.HdfsPipelineHop => ("📦 Pipe Block", "#2B7DE9"),
+        SimulationEventType.HdfsBlockCommitted => ("✅ RF=3 Saved", "#2E9E63"),
+        SimulationEventType.NameNodeSmallFileSpike => ("⚠ RAM Spike", "#D9822B"),
+        SimulationEventType.SparkStageExecuted => ("⚡ Spark Stage", "#2E9E63"),
+        SimulationEventType.SparkPartitionLost => ("💥 RAM Lost", "#D9534F"),
+        SimulationEventType.SparkLineageRecomputed => ("↻ Lineage OK", "#7C4DFF"),
         _ => (type.ToString(), "#646D7C")
     };
 

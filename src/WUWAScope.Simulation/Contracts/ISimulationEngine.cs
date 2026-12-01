@@ -73,6 +73,13 @@ public sealed record LsmGetAction(int? ExplicitKey = null) : UserAction;
 
 public sealed record LsmCompactAction : UserAction;
 
+// Chapter 07: HDFS & Spark Lineage actions
+public sealed record HdfsWriteBlockAction : UserAction;
+
+public sealed record RunSparkLineageAction : UserAction;
+
+public sealed record HdfsSmallFilesBurstAction(int FileCount = 100000) : UserAction;
+
 public sealed record StepResult(
     bool Executed,
     EventRecord? Event,

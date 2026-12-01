@@ -359,4 +359,21 @@ public sealed class MainWindowViewModelTests
         vm.SelectModuleCommand.Execute("lsm-l0-bloom");
         Assert.Equal(NavigationLevel.Module, vm.CurrentLevel);
     }
+
+    [Fact]
+    public void HdfsSparkLineageScenario_LoadsFiveNodesAndSupportsDrillDown()
+    {
+        var vm = new MainWindowViewModel(new DiscreteEventSimulationEngine(seed: 42));
+        vm.SelectScenarioCommand.Execute("hdfs-spark-lineage");
+
+        Assert.Equal("hdfs-spark-lineage", vm.CurrentState.ScenarioId);
+        Assert.Equal(5, vm.ClusterNodes.Count);
+        Assert.Contains("Write HDFS Block", vm.Action1Label);
+        Assert.Contains("Small Files", vm.Action4Label);
+
+        vm.OpenNodeCommand.Execute("hs-dn2");
+        Assert.Equal(NavigationLevel.Node, vm.CurrentLevel);
+        vm.SelectModuleCommand.Execute("hs-dn2-spark");
+        Assert.Equal(NavigationLevel.Module, vm.CurrentLevel);
+    }
 }

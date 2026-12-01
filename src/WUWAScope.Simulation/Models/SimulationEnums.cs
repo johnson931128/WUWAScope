@@ -85,7 +85,10 @@ public enum MessageKind
     WalWrite,
     MemFlush,
     BloomRead,
-    CompactMerge
+    CompactMerge,
+    HdfsMetadata,
+    HdfsBlockPipe,
+    SparkLineageTask
 }
 
 public enum MessageDeliveryStatus
@@ -192,5 +195,14 @@ public enum SimulationEventType
     SstableFlushed,
     BloomFilterSkipped,
     LsmReadResolved,
-    CompactionCompleted
+    CompactionCompleted,
+
+    // Chapter 07: HDFS Rack-Aware Pipeline & Spark RDD Lineage
+    HdfsBlockAllocated,
+    HdfsPipelineHop,
+    HdfsBlockCommitted,
+    NameNodeSmallFileSpike,
+    SparkStageExecuted,
+    SparkPartitionLost,
+    SparkLineageRecomputed
 }
