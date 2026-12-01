@@ -192,6 +192,7 @@ public partial class MainWindowViewModel : ViewModelBase
         "logical-clocks" => "ⓘ Teaching model · fixed 3 processes, reliable channels (hover for details)",
         "global-snapshots" => "ⓘ Teaching model · reliable FIFO channels, no crashes (hover for details)",
         "raft-leader-election" => "ⓘ Teaching Raft · election & quorum only (hover for details)",
+        "zookeeper-coordination" => "ⓘ Teaching ZooKeeper · Epoch 7 ZAB, one-shot Watch & Fencing (hover for details)",
         _ => "ⓘ Teaching simulator · simulated metrics only (hover for details)"
     };
 
@@ -260,12 +261,13 @@ public partial class MainWindowViewModel : ViewModelBase
         ? $"✕ Drop ({CurrentState.Metrics.ArmedDropCount})"
         : "✕ Drop Msg";
 
-    // Context-aware floating dock actions for all 4 scenarios
+    // Context-aware floating dock actions for all scenarios
     public string Action1Label => CurrentState.ScenarioId switch
     {
         "logical-clocks" => $"+ Local Event ({GetSelectedOrFirstNode()?.Name ?? "P1"})",
         "global-snapshots" => $"📸 Snapshot ({GetSelectedOrFirstNode()?.Name ?? "Account B"})",
         "raft-leader-election" => TargetWorkerActionLabel,
+        "zookeeper-coordination" => "📝 Config CAS Race",
         _ => "+ Submit Job"
     };
 
@@ -274,14 +276,23 @@ public partial class MainWindowViewModel : ViewModelBase
         "logical-clocks" => $"✉ Send ({ShortName(GetSelectedOrFirstNode())} → {ShortName(GetNextPeerNode())})",
         "global-snapshots" => $"💸 Send $50 ({ShortName(GetSelectedOrFirstNode())} → {ShortName(GetNextPeerNode())})",
         "raft-leader-election" => $"⏱ Timeout ({ResolveTimeoutTargetRaftNode()?.Name ?? "Node 1"})",
+        "zookeeper-coordination" => "🔒 Release / Acquire",
         _ => TargetWorkerActionLabel
     };
 
-    public string Action3Label => DelayActionLabel;
+    public string Action3Label => CurrentState.ScenarioId switch
+    {
+        "zookeeper-coordination" => "🛡 Session Expire + Fence",
+        _ => DelayActionLabel
+    };
 
-    public string Action4Label => DropActionLabel;
+    public string Action4Label => CurrentState.ScenarioId switch
+    {
+        "zookeeper-coordination" => TargetWorkerActionLabel,
+        _ => DropActionLabel
+    };
 
-    public bool ShowAction4 => CurrentState.ScenarioId is "task-scheduling" or "raft-leader-election";
+    public bool ShowAction4 => CurrentState.ScenarioId is "task-scheduling" or "raft-leader-election" or "zookeeper-coordination";
 
     public string BreadcrumbText => CurrentLevel switch
     {
@@ -345,6 +356,7 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             "task-scheduling" => CurrentState.Nodes.FirstOrDefault(n => n.Id == "coordinator")?.Id ?? CurrentState.Nodes.FirstOrDefault()?.Id,
             "global-snapshots" => CurrentState.Nodes.FirstOrDefault(n => n.Id == "acct-b")?.Id ?? CurrentState.Nodes.FirstOrDefault()?.Id,
+            "zookeeper-coordination" => CurrentState.Nodes.FirstOrDefault(n => n.Id == "zk-leader")?.Id ?? CurrentState.Nodes.FirstOrDefault()?.Id,
             _ => CurrentState.Nodes.FirstOrDefault()?.Id
         };
 
@@ -360,6 +372,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 "logical-clocks" => "Press Play (Space) or Step (N) to replay Lamport & Vector Clocks.",
                 "global-snapshots" => "Press Play (Space) or Step (N) to watch Markers conserve $1,000.",
                 "raft-leader-election" => "Press Play (Space) to elect a Leader — then crash it to test failover.",
+                "zookeeper-coordination" => "Press Play (Space) to watch ZAB Quorum locks & Watches — then test Config CAS or Session Expire + Fence.",
                 _ => "Press Play (Space) or Step (N) to trace Job J1 through the cluster."
             };
     }
@@ -588,6 +601,11 @@ public partial class MainWindowViewModel : ViewModelBase
                 ToggleCrashTargetWorker();
                 break;
 
+            case "zookeeper-coordination":
+                _engine.DispatchAction(new TriggerZkConfigCasRaceAction());
+                if (!IsPlaying) StepSimulation();
+                break;
+
             default:
                 SubmitJob();
                 break;
@@ -630,6 +648,11 @@ public partial class MainWindowViewModel : ViewModelBase
                 }
                 break;
 
+            case "zookeeper-coordination":
+                _engine.DispatchAction(new ToggleZkLockAction());
+                if (!IsPlaying) StepSimulation();
+                break;
+
             default:
                 ToggleCrashTargetWorker();
                 break;
@@ -637,10 +660,33 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    public void ExecuteAction3() => DelayNextMessage();
+    public void ExecuteAction3()
+    {
+        if (!CanRunLivePlayback) return;
+
+        if (CurrentState.ScenarioId == "zookeeper-coordination")
+        {
+            _engine.DispatchAction(new SimulateZkSessionExpiryFencingAction());
+            if (!IsPlaying) StepSimulation();
+            return;
+        }
+
+        DelayNextMessage();
+    }
 
     [RelayCommand]
-    public void ExecuteAction4() => DropNextMessage();
+    public void ExecuteAction4()
+    {
+        if (!CanRunLivePlayback) return;
+
+        if (CurrentState.ScenarioId == "zookeeper-coordination")
+        {
+            ToggleCrashTargetWorker();
+            return;
+        }
+
+        DropNextMessage();
+    }
 
     [RelayCommand]
     public void SubmitJob()
@@ -937,6 +983,17 @@ public partial class MainWindowViewModel : ViewModelBase
                    ?? CurrentState.Nodes.FirstOrDefault();
         }
 
+        if (CurrentState.ScenarioId == "zookeeper-coordination")
+        {
+            if (FindNode(SelectedNodeId) is { Id: "zk-f1" or "zk-f2" } selectedZkFollower)
+            {
+                return selectedZkFollower;
+            }
+
+            return CurrentState.Nodes.FirstOrDefault(n => n.Id is "zk-f1" or "zk-f2" && n.Health != NodeHealthStatus.Failed)
+                   ?? CurrentState.Nodes.FirstOrDefault(n => n.Id is "zk-f1" or "zk-f2");
+        }
+
         if (FindNode(SelectedNodeId) is { Role: NodeRole.Worker } selectedWorker)
         {
             return selectedWorker;
@@ -1030,6 +1087,8 @@ public partial class MainWindowViewModel : ViewModelBase
                 NodeRole.Process => "◷",
                 NodeRole.Account => "$",
                 NodeRole.RaftServer => node.StatusSummary.StartsWith("LEADER", StringComparison.Ordinal) ? "★" : "◈",
+                NodeRole.ZooKeeperNode => node.StatusSummary.StartsWith("LEADER", StringComparison.Ordinal) ? "★" : "◈",
+                NodeRole.StorageNode => "⛁",
                 _ => "▤"
             };
 
@@ -1230,8 +1289,10 @@ public partial class MainWindowViewModel : ViewModelBase
 
             case NodeRole.Client:
             {
-                var trackerMod = node.Modules.FirstOrDefault(m => m.Id == "client-tracker");
-                InspectorQueueTitle = "JOBS";
+                var trackerMod = node.Modules.FirstOrDefault(m => m.Id == "client-tracker") ?? node.Modules.FirstOrDefault();
+                InspectorQueueTitle = trackerMod is not null && trackerMod.Id != "client-tracker"
+                    ? trackerMod.Name.ToUpperInvariant()
+                    : "JOBS";
                 if (trackerMod is not null && trackerMod.QueueItems.Count > 0)
                 {
                     foreach (var item in trackerMod.QueueItems) InspectorQueueItems.Add(item);
@@ -1242,9 +1303,16 @@ public partial class MainWindowViewModel : ViewModelBase
                 }
 
                 InspectorCountersTitle = "STATS (SIMULATED)";
-                if (trackerMod is not null)
+                foreach (var mod in node.Modules)
                 {
-                    foreach (var c in trackerMod.Counters) InspectorCounters.Add(new KeyValueItem(c.Key, c.Value));
+                    if (trackerMod is not null && trackerMod.Id == "client-tracker" && mod != trackerMod) continue;
+                    foreach (var c in mod.Counters)
+                    {
+                        if (!InspectorCounters.Any(k => k.Label == c.Key))
+                        {
+                            InspectorCounters.Add(new KeyValueItem(c.Key, c.Value));
+                        }
+                    }
                 }
                 break;
             }
@@ -1331,6 +1399,41 @@ public partial class MainWindowViewModel : ViewModelBase
                 if (voteMod is not null && voteMod.Counters.TryGetValue("Quorum Required", out var qReq))
                 {
                     InspectorCounters.Add(new KeyValueItem("Majority Quorum", qReq));
+                }
+                break;
+            }
+
+            default:
+            {
+                // Clean role-agnostic Node Info for ZooKeeper, Storage, and future chapter roles
+                var primaryMod = node.Modules.FirstOrDefault(m => m.QueueItems.Count > 0) ?? node.Modules.FirstOrDefault();
+                InspectorQueueTitle = primaryMod is not null ? primaryMod.Name.ToUpperInvariant() : "LIVE STATE";
+                if (primaryMod is not null && primaryMod.QueueItems.Count > 0)
+                {
+                    foreach (var item in primaryMod.QueueItems) InspectorQueueItems.Add(item);
+                }
+                else
+                {
+                    InspectorQueueItems.Add(node.StatusSummary);
+                }
+
+                var secondaryMod = node.Modules.Skip(1).FirstOrDefault(m => m.QueueItems.Count > 0);
+                if (secondaryMod is not null)
+                {
+                    InspectorSecondaryTitle = secondaryMod.Name.ToUpperInvariant();
+                    foreach (var item in secondaryMod.QueueItems) InspectorSecondaryItems.Add(item);
+                }
+
+                InspectorCountersTitle = "STATE & METRICS (SIMULATED)";
+                foreach (var mod in node.Modules)
+                {
+                    foreach (var c in mod.Counters)
+                    {
+                        if (!InspectorCounters.Any(k => k.Label == c.Key))
+                        {
+                            InspectorCounters.Add(new KeyValueItem(c.Key, c.Value));
+                        }
+                    }
                 }
                 break;
             }
@@ -1431,6 +1534,17 @@ public partial class MainWindowViewModel : ViewModelBase
         SimulationEventType.VoteDenied => ("✕ Denied", "#D9534F"),
         SimulationEventType.LeaderElected => ("👑 Leader", "#D9822B"),
         SimulationEventType.LeaderSteppedDown => ("↓ Step Down", "#8B929E"),
+        SimulationEventType.ZabProposed => ("📤 ZAB Propose", "#7C4DFF"),
+        SimulationEventType.ZabAcked => ("✓ ZAB ACK", "#2B7DE9"),
+        SimulationEventType.ZabCommitted => ("✅ ZAB Commit", "#2E9E63"),
+        SimulationEventType.ZnodeUpdated => ("📝 Znode CAS", "#2E9E63"),
+        SimulationEventType.CasRejected => ("✕ BadVersion", "#D9534F"),
+        SimulationEventType.WatchRegistered => ("👁 Set Watch", "#2B7DE9"),
+        SimulationEventType.WatchTriggered => ("🔔 Watch Fired", "#D9822B"),
+        SimulationEventType.LockAcquired => ("🔒 Lock Owned", "#2E9E63"),
+        SimulationEventType.SessionExpired => ("💀 Session Exp", "#D9534F"),
+        SimulationEventType.StorageWriteAccepted => ("💾 Write OK", "#2E9E63"),
+        SimulationEventType.FencingRejected => ("🛡 Fence Block", "#7C4DFF"),
         _ => (type.ToString(), "#646D7C")
     };
 

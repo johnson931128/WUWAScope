@@ -278,4 +278,31 @@ public sealed class MainWindowViewModelTests
         Assert.False(vm.HasSecondarySection);
         Assert.NotEmpty(vm.InspectorCounters);
     }
+
+    [Fact]
+    public void ZooKeeperScenario_LoadsSixNodesDrillsIntoLeaderAndRunsActions()
+    {
+        var vm = new MainWindowViewModel(new DiscreteEventSimulationEngine(seed: 42));
+        vm.SelectScenarioCommand.Execute("zookeeper-coordination");
+
+        Assert.Equal("zookeeper-coordination", vm.CurrentState.ScenarioId);
+        Assert.Equal(6, vm.ClusterNodes.Count);
+        Assert.Equal("zk-leader", vm.SelectedNodeId);
+        Assert.Contains("CAS", vm.Action1Label);
+        Assert.Contains("Fence", vm.Action3Label);
+        Assert.True(vm.ShowAction4);
+
+        // Cluster -> Node -> Module drill-down
+        vm.OpenNodeCommand.Execute("zk-leader");
+        Assert.Equal(NavigationLevel.Node, vm.CurrentLevel);
+        vm.SelectModuleCommand.Execute("zk-leader-tree");
+        Assert.Equal(NavigationLevel.Module, vm.CurrentLevel);
+        vm.GoBackCommand.Execute(null);
+        vm.GoBackCommand.Execute(null);
+        Assert.Equal(NavigationLevel.Cluster, vm.CurrentLevel);
+
+        // Execute initial timeline + Config CAS race via UI command
+        vm.ExecuteAction1Command.Execute(null);
+        Assert.NotEmpty(vm.CurrentState.EventLog);
+    }
 }

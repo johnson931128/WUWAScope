@@ -661,16 +661,23 @@ public sealed class IsometricTopologyCanvas : Control
         // Subtle hinge cylinder crease
         ctx.DrawLine(new Pen(InkBrush, 2.2, lineCap: PenLineCap.Round), h0 + hingeVec * 0.15, h0 + hingeVec * 0.85);
 
-        // Top floating pill ("Client · Job Submitter")
-        DrawPillBadge(ctx, new Point(c.X - 6, c.Y - 76), "Client · Job Submitter", HighlightGreen, fontSize: 12, bold: true);
+        // Top floating pill
+        var clientTopLabel = string.Equals(node.Name, "Client", StringComparison.Ordinal)
+            ? "Client · Job Submitter"
+            : node.Name;
+        DrawPillBadge(ctx, new Point(c.X - 6, c.Y - 76), clientTopLabel, HighlightGreen, fontSize: 12, bold: true);
 
         // Bottom status pill
+        var clientBottomLabel = !string.Equals(node.Name, "Client", StringComparison.Ordinal) &&
+                                !string.IsNullOrWhiteSpace(node.StatusSummary)
+            ? node.StatusSummary
+            : FormatHealthPill(node.Health);
         DrawPillBadge(
             ctx,
             new Point(c.X, c.Y + halfH + depth + 18),
-            FormatHealthPill(node.Health),
+            clientBottomLabel,
             GetHealthAccentColor(node.Health),
-            fontSize: 11,
+            fontSize: 10.8,
             bold: false);
 
         _hitTargets.Add(new HitTarget(node.Id, IsModule: false, new Rect(c.X - halfW, c.Y - 84, halfW * 2, halfH * 2 + depth + 92)));
@@ -710,13 +717,17 @@ public sealed class IsometricTopologyCanvas : Control
         {
             DrawAccountLedgerIcon(ctx, new Point(c.X, c.Y - 10));
         }
-        else if (node.Role == NodeRole.RaftServer && node.StatusSummary.StartsWith("LEADER", StringComparison.Ordinal))
+        else if (node.Role is NodeRole.RaftServer or NodeRole.ZooKeeperNode && node.StatusSummary.StartsWith("LEADER", StringComparison.Ordinal))
         {
             DrawLeaderCrownIcon(ctx, new Point(c.X, c.Y - 11));
         }
         else if (node.Role == NodeRole.RaftServer && node.Health == NodeHealthStatus.Suspected)
         {
             DrawCandidateBallotIcon(ctx, new Point(c.X, c.Y - 10));
+        }
+        else if (node.Role == NodeRole.StorageNode)
+        {
+            DrawStorageCylinderIcon(ctx, new Point(c.X, c.Y - 10));
         }
         else if (isCoord)
         {
@@ -729,7 +740,7 @@ public sealed class IsometricTopologyCanvas : Control
 
         DrawCenteredText(ctx, node.Name, new Point(c.X, c.Y + 12), 13.5, InkBrush, FontWeight.Bold);
 
-        var pillText = node.Role is NodeRole.Process or NodeRole.Account or NodeRole.RaftServer
+        var pillText = node.Role is not NodeRole.Coordinator and not NodeRole.Worker and not NodeRole.Client
             ? node.StatusSummary
             : node.Health == NodeHealthStatus.Processing && node.ActiveTaskCount > 0
                 ? $"{FormatHealthPill(node.Health)} · {node.ActiveTaskCount} task"
@@ -741,7 +752,7 @@ public sealed class IsometricTopologyCanvas : Control
             pillText,
             GetHealthAccentColor(node.Health),
             fontSize: 10.8,
-            bold: node.Role == NodeRole.RaftServer && node.StatusSummary.StartsWith("LEADER", StringComparison.Ordinal));
+            bold: node.StatusSummary.StartsWith("LEADER", StringComparison.Ordinal));
 
         _hitTargets.Add(new HitTarget(node.Id, IsModule: false, new Rect(c.X - halfW, c.Y - halfH, halfW * 2, halfH * 2 + depth + 28)));
     }
@@ -882,9 +893,10 @@ public sealed class IsometricTopologyCanvas : Control
                 ? WarningAmber
                 : msg.Kind switch
                 {
-                    MessageKind.SnapshotMarker => Color.Parse("#7C4DFF"),
-                    MessageKind.RequestVote => Color.Parse("#7C4DFF"),
-                    MessageKind.VoteGranted => HighlightGreen,
+                    MessageKind.SnapshotMarker or MessageKind.RequestVote or MessageKind.ZabProposal => Color.Parse("#7C4DFF"),
+                    MessageKind.WatchNotify => WarningAmber,
+                    MessageKind.ZabAck or MessageKind.ClientRequest => Color.Parse("#2B7DE9"),
+                    MessageKind.VoteGranted or MessageKind.ZabCommit or MessageKind.StorageWrite => HighlightGreen,
                     MessageKind.VoteDenied => FailedCoral,
                     MessageKind.Heartbeat or MessageKind.AppendEntries => Color.Parse("#4B8BF5"),
                     _ => HighlightGreen
@@ -1238,6 +1250,16 @@ public sealed class IsometricTopologyCanvas : Control
         ctx.DrawLine(pen, new Point(center.X + 6, center.Y - 2), new Point(center.X, center.Y - 8));
     }
 
+    private static void DrawStorageCylinderIcon(DrawingContext ctx, Point center)
+    {
+        var pen = new Pen(InkBrush, 1.6, lineCap: PenLineCap.Round);
+        ctx.DrawEllipse(null, pen, new Point(center.X, center.Y - 6), 10, 3.6);
+        ctx.DrawLine(pen, new Point(center.X - 10, center.Y - 6), new Point(center.X - 10, center.Y + 6));
+        ctx.DrawLine(pen, new Point(center.X + 10, center.Y - 6), new Point(center.X + 10, center.Y + 6));
+        ctx.DrawLine(pen, new Point(center.X - 10, center.Y), new Point(center.X + 10, center.Y));
+        ctx.DrawLine(pen, new Point(center.X - 10, center.Y + 6), new Point(center.X + 10, center.Y + 6));
+    }
+
     private static void DrawCoordinatorIcon(DrawingContext ctx, Point center)
     {
         var iconPen = new Pen(InkBrush, 1.7);
@@ -1314,9 +1336,14 @@ public sealed class IsometricTopologyCanvas : Control
         }
 
         if (node.Role == NodeRole.Coordinator ||
-            (node.Role == NodeRole.RaftServer && node.StatusSummary.StartsWith("LEADER", StringComparison.Ordinal)))
+            (node.Role is NodeRole.RaftServer or NodeRole.ZooKeeperNode && node.StatusSummary.StartsWith("LEADER", StringComparison.Ordinal)))
         {
             return (Color.Parse("#FAE0A6"), Color.Parse("#EEC87B"), Color.Parse("#E0B55E"));
+        }
+
+        if (node.Role == NodeRole.StorageNode)
+        {
+            return (Color.Parse("#E4DCFA"), Color.Parse("#CFC2F0"), Color.Parse("#B9A7E6"));
         }
 
         if (node.Role == NodeRole.RaftServer && node.Health == NodeHealthStatus.Suspected)

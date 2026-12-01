@@ -14,6 +14,9 @@ public static class ScenarioCatalog
     public const string FaultToleranceUrl =
         "https://github.com/johnson931128/Distributed-System/blob/main/notes/02-fault-tolerance-paxos-raft.md";
 
+    public const string ZooKeeperUrl =
+        "https://github.com/johnson931128/Distributed-System/blob/main/notes/03-zookeeper.md";
+
     public static IReadOnlyList<ScenarioDescriptor> All { get; } =
     [
         new ScenarioDescriptor(
@@ -47,7 +50,15 @@ public static class ScenarioCatalog
             IsAvailable: true,
             TheoryNoteTitle: "Chapter 02 — Fault Tolerance & Raft Leader Election",
             TheoryNoteUrl: FaultToleranceUrl,
-            SimplificationsNote: "Teaching model based on Distributed-System notes/02 §11.1–11.2: focuses on Terms, randomized election timeouts, RequestVote, majority quorum (3/5), higher-term step-down, and crash/recovery. Full log replication and membership changes are intentionally omitted.")
+            SimplificationsNote: "Teaching model based on Distributed-System notes/02 §11.1–11.2: focuses on Terms, randomized election timeouts, RequestVote, majority quorum (3/5), higher-term step-down, and crash/recovery. Full log replication and membership changes are intentionally omitted."),
+        new ScenarioDescriptor(
+            Id: "zookeeper-coordination",
+            Title: "Ch 03 · ZooKeeper (ZAB, Watches & Fencing)",
+            ShortSummary: "Watch a 3-server ZooKeeper ensemble commit zxid proposals via majority quorum (2/3), guard /app/config with version CAS, hand off locks via one-shot predecessor Watches, and block stale writes with Fencing Tokens.",
+            IsAvailable: true,
+            TheoryNoteTitle: "Chapter 03 — ZooKeeper: ZAB, Sessions, Watches & Fencing",
+            TheoryNoteUrl: ZooKeeperUrl,
+            SimplificationsNote: "Teaching model based on Distributed-System notes/03 §2–§8: fixed active Leader (Epoch 7) with 2 voting Followers (q=2/3), simplified session expiry & one-shot predecessor Watch delivery, and atomic External Storage fencing guard. Leader re-election recovery & sync() stale-leader edge cases are documented in the notes.")
     ];
 }
 

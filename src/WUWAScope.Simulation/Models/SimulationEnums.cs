@@ -7,7 +7,9 @@ public enum NodeRole
     Worker,
     Process,
     Account,
-    RaftServer
+    RaftServer,
+    ZooKeeperNode,
+    StorageNode
 }
 
 public enum NodeHealthStatus
@@ -62,7 +64,13 @@ public enum MessageKind
     RequestVote,
     VoteGranted,
     VoteDenied,
-    AppendEntries
+    AppendEntries,
+    ClientRequest,
+    ZabProposal,
+    ZabAck,
+    ZabCommit,
+    WatchNotify,
+    StorageWrite
 }
 
 public enum MessageDeliveryStatus
@@ -128,5 +136,18 @@ public enum SimulationEventType
     LeaderElected,
     LeaderSteppedDown,
     AppendEntriesSent,
-    AppendEntriesReceived
+    AppendEntriesReceived,
+
+    // Chapter 03: ZooKeeper Coordination, Watches & Fencing
+    ZabProposed,
+    ZabAcked,
+    ZabCommitted,
+    ZnodeUpdated,
+    CasRejected,
+    WatchRegistered,
+    WatchTriggered,
+    LockAcquired,
+    SessionExpired,
+    StorageWriteAccepted,
+    FencingRejected
 }

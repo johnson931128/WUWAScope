@@ -47,6 +47,13 @@ public sealed record SendTransferAction(string SourceId, string TargetId, int Am
 // Phase 2: Raft Leader Election actions
 public sealed record TriggerElectionTimeoutAction(string NodeId) : UserAction;
 
+// Chapter 03: ZooKeeper Coordination actions
+public sealed record TriggerZkConfigCasRaceAction : UserAction;
+
+public sealed record ToggleZkLockAction : UserAction;
+
+public sealed record SimulateZkSessionExpiryFencingAction : UserAction;
+
 public sealed record StepResult(
     bool Executed,
     EventRecord? Event,
