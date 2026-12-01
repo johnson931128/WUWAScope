@@ -193,6 +193,7 @@ public partial class MainWindowViewModel : ViewModelBase
         "global-snapshots" => "ⓘ Teaching model · reliable FIFO channels, no crashes (hover for details)",
         "raft-leader-election" => "ⓘ Teaching Raft · election & quorum only (hover for details)",
         "zookeeper-coordination" => "ⓘ Teaching ZooKeeper · Epoch 7 ZAB, one-shot Watch & Fencing (hover for details)",
+        "p2p-chord-gossip" => "ⓘ Teaching Chord & Gossip · m=6 ring {0,10,20,32,45,55} (hover for details)",
         _ => "ⓘ Teaching simulator · simulated metrics only (hover for details)"
     };
 
@@ -268,6 +269,7 @@ public partial class MainWindowViewModel : ViewModelBase
         "global-snapshots" => $"📸 Snapshot ({GetSelectedOrFirstNode()?.Name ?? "Account B"})",
         "raft-leader-election" => TargetWorkerActionLabel,
         "zookeeper-coordination" => "📝 Config CAS Race",
+        "p2p-chord-gossip" => $"🔍 Lookup(42) ({ShortName(GetSelectedOrFirstNode())})",
         _ => "+ Submit Job"
     };
 
@@ -277,22 +279,24 @@ public partial class MainWindowViewModel : ViewModelBase
         "global-snapshots" => $"💸 Send $50 ({ShortName(GetSelectedOrFirstNode())} → {ShortName(GetNextPeerNode())})",
         "raft-leader-election" => $"⏱ Timeout ({ResolveTimeoutTargetRaftNode()?.Name ?? "Node 1"})",
         "zookeeper-coordination" => "🔒 Release / Acquire",
+        "p2p-chord-gossip" => $"📢 Gossip Push ({ShortName(GetSelectedOrFirstNode())})",
         _ => TargetWorkerActionLabel
     };
 
     public string Action3Label => CurrentState.ScenarioId switch
     {
         "zookeeper-coordination" => "🛡 Session Expire + Fence",
+        "p2p-chord-gossip" => "🧲 Gossip Pull Round",
         _ => DelayActionLabel
     };
 
     public string Action4Label => CurrentState.ScenarioId switch
     {
-        "zookeeper-coordination" => TargetWorkerActionLabel,
+        "zookeeper-coordination" or "p2p-chord-gossip" => TargetWorkerActionLabel,
         _ => DropActionLabel
     };
 
-    public bool ShowAction4 => CurrentState.ScenarioId is "task-scheduling" or "raft-leader-election" or "zookeeper-coordination";
+    public bool ShowAction4 => CurrentState.ScenarioId is "task-scheduling" or "raft-leader-election" or "zookeeper-coordination" or "p2p-chord-gossip";
 
     public string BreadcrumbText => CurrentLevel switch
     {
@@ -373,6 +377,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 "global-snapshots" => "Press Play (Space) or Step (N) to watch Markers conserve $1,000.",
                 "raft-leader-election" => "Press Play (Space) to elect a Leader — then crash it to test failover.",
                 "zookeeper-coordination" => "Press Play (Space) to watch ZAB Quorum locks & Watches — then test Config CAS or Session Expire + Fence.",
+                "p2p-chord-gossip" => "Press Play (Space) to trace Lookup(42) & wrap-around Lookup(60) — then try Gossip Push/Pull or crash Peer N45.",
                 _ => "Press Play (Space) or Step (N) to trace Job J1 through the cluster."
             };
     }
@@ -606,6 +611,15 @@ public partial class MainWindowViewModel : ViewModelBase
                 if (!IsPlaying) StepSimulation();
                 break;
 
+            case "p2p-chord-gossip":
+                var startPeer = GetSelectedOrFirstNode();
+                if (startPeer is not null)
+                {
+                    _engine.DispatchAction(new TriggerChordLookupAction(startPeer.Id, 42));
+                    if (!IsPlaying) StepSimulation();
+                }
+                break;
+
             default:
                 SubmitJob();
                 break;
@@ -653,6 +667,15 @@ public partial class MainWindowViewModel : ViewModelBase
                 if (!IsPlaying) StepSimulation();
                 break;
 
+            case "p2p-chord-gossip":
+                var seedPeer = GetSelectedOrFirstNode();
+                if (seedPeer is not null)
+                {
+                    _engine.DispatchAction(new TriggerGossipPushAction(seedPeer.Id));
+                    if (!IsPlaying) StepSimulation();
+                }
+                break;
+
             default:
                 ToggleCrashTargetWorker();
                 break;
@@ -671,6 +694,13 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        if (CurrentState.ScenarioId == "p2p-chord-gossip")
+        {
+            _engine.DispatchAction(new TriggerGossipPullAction());
+            if (!IsPlaying) StepSimulation();
+            return;
+        }
+
         DelayNextMessage();
     }
 
@@ -679,7 +709,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (!CanRunLivePlayback) return;
 
-        if (CurrentState.ScenarioId == "zookeeper-coordination")
+        if (CurrentState.ScenarioId is "zookeeper-coordination" or "p2p-chord-gossip")
         {
             ToggleCrashTargetWorker();
             return;
@@ -966,7 +996,8 @@ public partial class MainWindowViewModel : ViewModelBase
         if (node is null) return "?";
         return node.Name
             .Replace("Process ", string.Empty)
-            .Replace("Account ", string.Empty);
+            .Replace("Account ", string.Empty)
+            .Replace("Peer ", string.Empty);
     }
 
     private NodeState? ResolveCrashableTargetNode()
@@ -992,6 +1023,17 @@ public partial class MainWindowViewModel : ViewModelBase
 
             return CurrentState.Nodes.FirstOrDefault(n => n.Id is "zk-f1" or "zk-f2" && n.Health != NodeHealthStatus.Failed)
                    ?? CurrentState.Nodes.FirstOrDefault(n => n.Id is "zk-f1" or "zk-f2");
+        }
+
+        if (CurrentState.ScenarioId == "p2p-chord-gossip")
+        {
+            if (FindNode(SelectedNodeId) is { Role: NodeRole.PeerNode } selectedPeer)
+            {
+                return selectedPeer;
+            }
+
+            return CurrentState.Nodes.FirstOrDefault(n => n.Id == "peer-45")
+                   ?? CurrentState.Nodes.FirstOrDefault(n => n.Role == NodeRole.PeerNode);
         }
 
         if (FindNode(SelectedNodeId) is { Role: NodeRole.Worker } selectedWorker)
@@ -1089,6 +1131,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 NodeRole.RaftServer => node.StatusSummary.StartsWith("LEADER", StringComparison.Ordinal) ? "★" : "◈",
                 NodeRole.ZooKeeperNode => node.StatusSummary.StartsWith("LEADER", StringComparison.Ordinal) ? "★" : "◈",
                 NodeRole.StorageNode => "⛁",
+                NodeRole.PeerNode => "◎",
                 _ => "▤"
             };
 
@@ -1545,6 +1588,13 @@ public partial class MainWindowViewModel : ViewModelBase
         SimulationEventType.SessionExpired => ("💀 Session Exp", "#D9534F"),
         SimulationEventType.StorageWriteAccepted => ("💾 Write OK", "#2E9E63"),
         SimulationEventType.FencingRejected => ("🛡 Fence Block", "#7C4DFF"),
+        SimulationEventType.ChordLookupStarted => ("🔍 Lookup", "#2B7DE9"),
+        SimulationEventType.ChordFingerHop => ("⚡ Finger Hop", "#7C4DFF"),
+        SimulationEventType.ChordOwnerResolved => ("🎯 Owner Found", "#2E9E63"),
+        SimulationEventType.GossipRumorSeeded => ("📢 Seed Rumor", "#D9822B"),
+        SimulationEventType.GossipPushed => ("📤 Gossip Push", "#2B7DE9"),
+        SimulationEventType.GossipPulled => ("🧲 Gossip Pull", "#7C4DFF"),
+        SimulationEventType.GossipConverged => ("✅ Converged", "#2E9E63"),
         _ => (type.ToString(), "#646D7C")
     };
 

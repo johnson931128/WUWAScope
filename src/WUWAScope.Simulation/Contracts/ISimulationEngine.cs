@@ -54,6 +54,13 @@ public sealed record ToggleZkLockAction : UserAction;
 
 public sealed record SimulateZkSessionExpiryFencingAction : UserAction;
 
+// Chapter 04: P2P Chord DHT & Gossip actions
+public sealed record TriggerChordLookupAction(string SourceNodeId, int Key) : UserAction;
+
+public sealed record TriggerGossipPushAction(string SeedNodeId) : UserAction;
+
+public sealed record TriggerGossipPullAction : UserAction;
+
 public sealed record StepResult(
     bool Executed,
     EventRecord? Event,

@@ -17,6 +17,9 @@ public static class ScenarioCatalog
     public const string ZooKeeperUrl =
         "https://github.com/johnson931128/Distributed-System/blob/main/notes/03-zookeeper.md";
 
+    public const string P2PGossipUrl =
+        "https://github.com/johnson931128/Distributed-System/blob/main/notes/04-peer-to-peer-gossip.md";
+
     public static IReadOnlyList<ScenarioDescriptor> All { get; } =
     [
         new ScenarioDescriptor(
@@ -58,7 +61,15 @@ public static class ScenarioCatalog
             IsAvailable: true,
             TheoryNoteTitle: "Chapter 03 — ZooKeeper: ZAB, Sessions, Watches & Fencing",
             TheoryNoteUrl: ZooKeeperUrl,
-            SimplificationsNote: "Teaching model based on Distributed-System notes/03 §2–§8: fixed active Leader (Epoch 7) with 2 voting Followers (q=2/3), simplified session expiry & one-shot predecessor Watch delivery, and atomic External Storage fencing guard. Leader re-election recovery & sync() stale-leader edge cases are documented in the notes.")
+            SimplificationsNote: "Teaching model based on Distributed-System notes/03 §2–§8: fixed active Leader (Epoch 7) with 2 voting Followers (q=2/3), simplified session expiry & one-shot predecessor Watch delivery, and atomic External Storage fencing guard. Leader re-election recovery & sync() stale-leader edge cases are documented in the notes."),
+        new ScenarioDescriptor(
+            Id: "p2p-chord-gossip",
+            Title: "Ch 04 · P2P (Chord DHT & Gossip)",
+            ShortSummary: "Route Lookup(42) and wrap-around Lookup(60) across the m=6 Chord ring {0,10,20,32,45,55} using Finger Table shortcuts, test Successor List failover, and watch Push/Pull Gossip spread updates.",
+            IsAvailable: true,
+            TheoryNoteTitle: "Chapter 04 — P2P, Gossip & Chord DHT",
+            TheoryNoteUrl: P2PGossipUrl,
+            SimplificationsNote: "Teaching model based on Distributed-System notes/04 §3 & §6–§7: fixed m=6 ring (0..63) with exact lecture peers {0,10,20,32,45,55}, live finger tables recomputed cleanly on crash/recovery, and discrete Push/Pull gossip rounds. Concurrent multi-node churn edge cases (Zave) are noted in the lecture reference.")
     ];
 }
 

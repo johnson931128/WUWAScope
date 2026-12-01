@@ -9,7 +9,8 @@ public enum NodeRole
     Account,
     RaftServer,
     ZooKeeperNode,
-    StorageNode
+    StorageNode,
+    PeerNode
 }
 
 public enum NodeHealthStatus
@@ -70,7 +71,11 @@ public enum MessageKind
     ZabAck,
     ZabCommit,
     WatchNotify,
-    StorageWrite
+    StorageWrite,
+    ChordLookup,
+    ChordReply,
+    GossipPush,
+    GossipPull
 }
 
 public enum MessageDeliveryStatus
@@ -149,5 +154,14 @@ public enum SimulationEventType
     LockAcquired,
     SessionExpired,
     StorageWriteAccepted,
-    FencingRejected
+    FencingRejected,
+
+    // Chapter 04: P2P (Chord DHT & Gossip)
+    ChordLookupStarted,
+    ChordFingerHop,
+    ChordOwnerResolved,
+    GossipRumorSeeded,
+    GossipPushed,
+    GossipPulled,
+    GossipConverged
 }

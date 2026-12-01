@@ -893,10 +893,10 @@ public sealed class IsometricTopologyCanvas : Control
                 ? WarningAmber
                 : msg.Kind switch
                 {
-                    MessageKind.SnapshotMarker or MessageKind.RequestVote or MessageKind.ZabProposal => Color.Parse("#7C4DFF"),
-                    MessageKind.WatchNotify => WarningAmber,
-                    MessageKind.ZabAck or MessageKind.ClientRequest => Color.Parse("#2B7DE9"),
-                    MessageKind.VoteGranted or MessageKind.ZabCommit or MessageKind.StorageWrite => HighlightGreen,
+                    MessageKind.SnapshotMarker or MessageKind.RequestVote or MessageKind.ZabProposal or MessageKind.GossipPull => Color.Parse("#7C4DFF"),
+                    MessageKind.WatchNotify or MessageKind.GossipPush => WarningAmber,
+                    MessageKind.ZabAck or MessageKind.ClientRequest or MessageKind.ChordLookup => Color.Parse("#2B7DE9"),
+                    MessageKind.VoteGranted or MessageKind.ZabCommit or MessageKind.StorageWrite or MessageKind.ChordReply => HighlightGreen,
                     MessageKind.VoteDenied => FailedCoral,
                     MessageKind.Heartbeat or MessageKind.AppendEntries => Color.Parse("#4B8BF5"),
                     _ => HighlightGreen
@@ -1349,6 +1349,13 @@ public sealed class IsometricTopologyCanvas : Control
         if (node.Role == NodeRole.RaftServer && node.Health == NodeHealthStatus.Suspected)
         {
             return (Color.Parse("#FCE0BE"), Color.Parse("#F0C797"), Color.Parse("#E2B17A"));
+        }
+
+        if (node.Role == NodeRole.PeerNode)
+        {
+            return node.Health == NodeHealthStatus.Processing
+                ? (Color.Parse("#C9F0DA"), Color.Parse("#A7E0C1"), Color.Parse("#89CFA9"))
+                : (Color.Parse("#D7EEFA"), Color.Parse("#BBDDF0"), Color.Parse("#A0CCE5"));
         }
 
         if (node.Role == NodeRole.Process)

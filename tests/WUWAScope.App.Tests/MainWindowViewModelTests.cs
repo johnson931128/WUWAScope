@@ -305,4 +305,23 @@ public sealed class MainWindowViewModelTests
         vm.ExecuteAction1Command.Execute(null);
         Assert.NotEmpty(vm.CurrentState.EventLog);
     }
+
+    [Fact]
+    public void P2PChordGossipScenario_LoadsSixPeersAndRunsLookupAndGossip()
+    {
+        var vm = new MainWindowViewModel(new DiscreteEventSimulationEngine(seed: 42));
+        vm.SelectScenarioCommand.Execute("p2p-chord-gossip");
+
+        Assert.Equal("p2p-chord-gossip", vm.CurrentState.ScenarioId);
+        Assert.Equal(6, vm.ClusterNodes.Count);
+        Assert.Contains("Lookup(42)", vm.Action1Label);
+        Assert.Contains("Gossip Push", vm.Action2Label);
+        Assert.Contains("Gossip Pull", vm.Action3Label);
+
+        vm.OpenNodeCommand.Execute("peer-0");
+        Assert.Equal(NavigationLevel.Node, vm.CurrentLevel);
+        vm.SelectModuleCommand.Execute("peer-0-fingers");
+        Assert.Equal(NavigationLevel.Module, vm.CurrentLevel);
+        Assert.Equal(6, vm.InspectorQueueItems.Count);
+    }
 }
