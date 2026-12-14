@@ -1,13 +1,14 @@
 # WUWAScope — Contributor guide
 
-WUWAScope is a local, cross-platform desktop lab built with C# (.NET 10) and Avalonia UI.
-The desktop shell and 11 scenarios already exist. Start from the working app.
-Phase 3 lab tools are planned; follow the user's task when choosing what to build.
+WUWAScope is a visual platform for distributed systems experiments and verification.
+The local .NET 10 / Avalonia app currently runs 11 simulations. Editable designs,
+Docker services, automatic verification and recorded replay are planned.
+Keep those distinctions visible in documentation, UI labels and progress reports.
 
 ## Before editing
 
 1. Read [README.md](README.md) and [the product spec](docs/PRODUCT_SPEC.md) in full.
-   Use the README for launch flags and the roadmap, and the spec for expected behavior and acceptance checks.
+   Use [Architecture](docs/ARCHITECTURE.md) for current dependencies and proposed integration points.
 2. Check `git status` and inspect the relevant code and tests. Preserve unrelated work.
    If the docs and code disagree, verify the behavior and flag the difference.
 3. Before a major change, share a short plan covering files, expected behavior and tests.
@@ -17,7 +18,7 @@ Phase 3 lab tools are planned; follow the user's task when choosing what to buil
 
 ## Where to work
 
-Paths below are relative to `src/` unless noted.
+Production paths below are relative to `src/`. Test paths start at the repository root.
 
 | Task | Start here |
 | --- | --- |
@@ -28,9 +29,18 @@ Paths below are relative to `src/` unless noted.
 | Change the workspace | In `WUWAScope.App/`, edit `Views/MainWindow.axaml` for layout and `Controls/IsometricTopologyCanvas.cs` for drawing and pointer interaction. Keep state mapping in the ViewModel. |
 | Verify behavior | `tests/WUWAScope.Simulation.Tests/` covers engines. `tests/WUWAScope.App.Tests/` covers ViewModel interactions. Both use xUnit. |
 
-## Rules every change must preserve
+## Platform design rules
 
-- **Keep simulation independent.** No Avalonia, UI threads, rendering, wall-clock time or live I/O in the engine. Keep any future live adapters separate. Stay focused on local simulation.
+- Build the first editable experiment around Task Scheduling. Follow the user's scope; add a new directory or project only with working code or assets.
+- Keep one workspace with multiple views. A template defines legal components and connections. A saved design records intent. A run records what happened. Moving a node must never change cluster membership.
+- Keep instance identity, component type, observed role and health separate. A Raft node can become leader; a user does not deploy a permanent leader.
+- Put system-specific actions, constraints and evidence mapping in the template or adapter. Offer only supported operations. Keep Docker management outside the UI and the simulation engine. Scope cleanup to the selected run.
+- Label simulation, live teaching services, native software and replay distinctly. Pausing observation does not pause live services. Replay must never send commands. Do not present inferred paths, missing metrics or collector arrival order as measured facts.
+- Check the evidence for one run. Report **Passed**, **Failed** or **Inconclusive** with the reason and event references. Missing evidence cannot establish a pass. A successful experiment is not a proof.
+
+## Simulation and UI guarantees
+
+- **Keep simulation independent.** No Avalonia, UI threads, rendering, wall-clock time or live I/O in the engine.
 - **Make runs repeatable.** The same settings, seed and ordered actions must produce the same event log and outcome. Order queued work by simulated time, then insertion sequence. Reset restores the starting state. Keep past snapshots and events intact.
 - **Show cause and effect.** Use typed actions and stable IDs. Record each meaningful change with event ID, simulated time, sequence, type, source, target and cause where applicable, and structured details. Make delay, drop and retry rules explicit.
 - **Keep playback honest.** Pause freezes simulated time. Step processes one event if available. Speed affects only playback. Animate packets between their simulated send and delivery times. Derive status, history and metrics from engine state; label numbers **Simulated** and explain calculations.
@@ -56,5 +66,6 @@ dotnet run --project src/WUWAScope.App
 2. Check both paths in the running desktop app using **Task Scheduling → Packet Flow**:
    - **Normal:** Play the initial job. Confirm the coordinator accepts A1 and the client receives the reply.
    - **Crash:** Reset, then Step until Worker 1 starts T1. Click **Crash Worker 1** and resume. Confirm timeout, requeue, Worker 2 completing A2, and the client reply.
-3. Keep the README and product spec aligned with actual behavior. Report files changed, exact commands, results, warnings and any checks you could not run. Claim a phase is complete only after its acceptance criteria pass.
-4. After verification, review the diff, stage only task files with `git add`, make a small descriptive `git commit`, then `git push`. Never force-push or discard unrelated edits. Report any blocker.
+3. For live work, check startup, readiness, faults, evidence gaps and run-scoped cleanup against the product spec. Report a missing Docker environment as a blocker to live checks, not as a simulation failure.
+4. Keep the README, architecture guide and product spec aligned with actual behavior. Report files changed, exact commands, results, warnings and any checks you could not run. Claim a milestone only after its acceptance criteria pass.
+5. After verification, review the diff, stage only task files with `git add`, make a small descriptive `git commit`, then `git push`. Never force-push or discard unrelated edits. Report any blocker.

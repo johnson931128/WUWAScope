@@ -1,0 +1,74 @@
+# WUWAScope architecture
+
+The [product spec](PRODUCT_SPEC.md) defines the experience. This guide separates today's code from the proposed integration points for live experiments.
+
+## Running code
+
+```text
+Avalonia window and isometric canvas
+          ↓ commands and elapsed frame time       ↑ view data
+MainWindowViewModel
+          ↓ typed actions, Step, Reset            ↑ snapshots and events
+ISimulationEngine → selected scenario engine
+```
+
+`WUWAScope.slnx` builds two production projects and two xUnit projects:
+
+| Path | Responsibility |
+| --- | --- |
+| `src/WUWAScope.App/` | Avalonia startup, commands, presentation and drawing |
+| `src/WUWAScope.Simulation/` | Pure C# models, scenario catalog, factory and engines |
+| `tests/WUWAScope.App.Tests/` | ViewModel actions, navigation, filters and playback |
+| `tests/WUWAScope.Simulation.Tests/` | Event traces, failure handling and scenario rules |
+
+`App.axaml.cs` starts Task Scheduling. `MainWindow.axaml.cs` forwards input and frame timing. `MainWindowViewModel` reads `ScenarioCatalog.All` and switches engines through `ScenarioFactory.Create`. `IsometricTopologyCanvas` draws the current view. A frame can advance the visual clock but cannot invent a state transition.
+
+## Proposed platform boundaries
+
+These are responsibilities, not a list of existing projects. Introduce them as the first experiment needs them.
+
+```text
+Desktop workspace ── edit ──→ versioned design + system template
+        │                               │
+        │ run action                    ↓ validate and plan
+        └───────────────────→ run controller
+                                 ├── simulation adapter → existing engines
+                                 └── local Docker host
+                                      ├── teaching services
+                                      └── native software + system adapter
+
+Runtime observations → run record → views, verification and replay
+```
+
+### Design and templates
+
+Keep the requested design separate from the observed state of a run. A template describes supported runtimes, component types, connection rules, default topology, settings, actions, evidence sources and checks. A design references a template version and assigns stable IDs to its instances. A deployment plan resolves that design into concrete services. Canvas coordinates never determine network connectivity.
+
+For example, a Task Scheduling template owns the worker-count rule. The Docker host knows how to start services but does not decide whether a second worker can retry a task. The template and its adapter supply that meaning.
+
+### Run control
+
+Expose supported actions for the selected system and runtime. Keep `ISimulationEngine` specific to simulation: a live broker has no deterministic `Step()` operation. The workspace can share selection, status and event views without requiring identical clocks or controls.
+
+Use Docker Compose to describe a group of services and their private network. Scope resources to a unique run. Record command requests, outcomes and independent readiness observations. Discover surviving resources by run identity after a desktop restart. Cleanup must be repeatable and leave unrelated containers and saved data alone.
+
+The first teaching services should exchange work directly. A collector observes their events; it does not deliver jobs or decide when a worker has failed. Native adapters translate documented management APIs, logs or metrics into the observations each product actually exposes.
+
+### Evidence and replay
+
+| Record | Minimum meaning |
+| --- | --- |
+| Run header | Run ID, runtime, template version, resolved settings, software versions and seed when applicable |
+| Action | Request ID, target, requested operation, outcome and time |
+| Observation | Run and event IDs, source instance, event kind, source time if known, collection time, payload and provenance |
+| Correlation | Job, task, attempt, message, cause and source sequence IDs when available |
+| Coverage | Recording boundaries, unavailable sources, gaps and reconnects |
+| Check result | Rule version, scope, verdict, explanation and supporting event IDs |
+
+Use the engine's order for simulation. For live runs preserve source order and explicit links between messages. Two machines' timestamps alone cannot establish which event caused another. Collection order is a display order, not proof of causality. Distinguish observed facts from inferred relationships and animated paths. Show unavailable metrics as unavailable rather than zero.
+
+Replay reads a saved record without calling a live adapter. A fresh execution of a saved design gets a new run ID. Verification consumes the same record as the views so a user can inspect the evidence behind a verdict.
+
+## When to add directories
+
+Keep desktop code under `src/desktop/` and runtime implementations under `src/runtimes/` in the platform layout. Add shared design and recording types when there is a second consumer. Introduce `systems/<id>/` with the first working template and its deployment assets, and `experiments/` with runnable checks. Keep generated run data outside source control. Avoid empty projects, speculative plugin loaders and per-system branches in the main window.
