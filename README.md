@@ -20,11 +20,11 @@ The goal is to **design a system, deploy it, observe it, introduce a fault, chec
 | Teaching Docker | Separate programs built for learning, starting with a client, coordinator and workers | Planned |
 | Native Docker | Existing software, such as Apache Kafka or etcd, using its own management interfaces | Planned |
 
-Today you can rearrange nodes in a preset scenario and inspect the results yourself. Editing cluster membership, deploying containers and generating verification reports are planned. **Docker is not required to run the app.**
+Today you can configure a simulated worker pool, rearrange nodes and inspect the results yourself. Free-form connections, container deployment and automatic reports are planned. **Docker is not required to run the app.**
 
-![Simulation playback in the Avalonia desktop app](docs/assets/demo.gif)
+The center shows the client above the coordinator and a row of workers below. Select a box for details in Story. **Fit** frames the diagram and **Arrange** restores the default positions.
 
-[Download the simulation demo (MP4)](docs/assets/demo.mp4)
+![Task Scheduling with two workers in the desktop workspace](docs/assets/workspace.png)
 
 ## Run locally
 
@@ -36,9 +36,19 @@ dotnet test WUWAScope.slnx
 dotnet run --project src/desktop/WUWAScope.App
 ```
 
+## Design a worker pool
+
+In **Distributed Task Scheduling**, open **Explorer**. Use **−** or **+** to choose one to six workers. The client and coordinator stay fixed. The canvas keeps showing the current run while you edit.
+
+- **Apply & Reset** starts the new cluster paused at time zero. Each worker gets a link to the coordinator.
+- **Discard** returns to the current worker count. Switching scenarios also discards pending edits.
+- **Save** writes the proposed worker count to a JSON preset. **Open** loads it as a draft. Positions and run history stay out of the file.
+
+Try the failure below with two workers, then with one. Who can take over when the only worker stops?
+
 ## Try a failure
 
-1. Open **Distributed Task Scheduling**. Press **Space** to play. In **Story → Packet Flow**, watch the coordinator accept attempt A1 and the client receive the reply.
+1. Open **Distributed Task Scheduling** with at least two workers. Press **Space** to play. In **Story → Packet Flow**, watch the coordinator accept attempt A1 and the client receive the reply.
 2. Press **R** to reset. Press **N** repeatedly until Worker 1 starts task T1, then choose **Crash Worker 1**.
 3. Resume playback. Look for the timeout, A1 being marked lost, T1 returning to the queue, and Worker 2 completing A2. Check that the client receives a reply.
 4. Compare the crash time with the timeout time. The coordinator learns about the failure only after the worker's regular “I'm alive” messages stop arriving.
@@ -46,7 +56,13 @@ dotnet run --project src/desktop/WUWAScope.App
 Click a node to inspect it, double-click to open its modules, and press **Esc** to go back. Scroll to zoom, drag empty space to pan, or drag a node to change its position. Use **Node Info** for state and **Packet Flow** for events. Playback speed changes how quickly you see the simulation, not its outcome.
 
 <details>
-<summary>Inside the simulated coordinator</summary>
+<summary>Earlier interface: simulation demo and coordinator view</summary>
+
+These recordings and the linked screenshots in the catalog show the earlier isometric layout.
+
+![Earlier simulation playback](docs/assets/demo.gif)
+
+[Download the earlier demo (MP4)](docs/assets/demo.mp4)
 
 ![Coordinator modules on the isometric canvas](docs/assets/scenario-coordinator-inside.png)
 
@@ -79,7 +95,7 @@ dotnet run --project src/desktop/WUWAScope.App -- --open-node coordinator --tab 
 
 ## Roadmap
 
-1. **Editable workspace:** Start from a Task Scheduling template, change the worker count, validate connections, and save and reopen the design.
+1. **Extend the editor:** Add individual component selection for removal, configurable connections, validation and saved positions beyond the worker-count preset.
 2. **First Docker experiment:** Deploy that design locally, submit a job, crash its worker and watch another worker finish it. Stop and clean up the lab from the desktop.
 3. **Verification and replay:** Link each check to recorded evidence. Report missing evidence explicitly. Review a saved run without starting containers again.
 4. **More systems and views:** Add a teaching Raft cluster and native systems such as Kafka. Compare elections, partitions and message sequences using views suited to each system.

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WUWAScope.App.Workspace;
 using WUWAScope.Simulation.Contracts;
 using WUWAScope.Simulation.Engine;
 using WUWAScope.Simulation.Models;
@@ -58,6 +59,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private ISimulationEngine _engine;
     private readonly HashSet<string> _expandedNodeIds = [];
     private bool _suppressScenarioChange;
+    private int _appliedWorkerCount;
 
     public event Action? LayoutResetRequested;
 
@@ -146,12 +148,24 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private EventRecord? _selectedEvent;
 
+    // Design editing is a draft until the user applies it.
+    [ObservableProperty]
+    private int _draftWorkerCount;
+
+    [ObservableProperty]
+    private string _designMessage = string.Empty;
+
     public MainWindowViewModel(ISimulationEngine engine)
     {
         _engine = engine;
         _currentState = _engine.GetState();
         _visualTimeMs = _currentState.SimulatedTimeMs;
         _engine.StateChanged += OnEngineStateChanged;
+
+        _appliedWorkerCount = CanEditDesign
+            ? _currentState.Nodes.Count(n => n.Role == NodeRole.Worker)
+            : new ScenarioConfig().WorkerCount;
+        _draftWorkerCount = _appliedWorkerCount;
 
         Scenarios = ScenarioCatalog.All;
         _activeScenario = Scenarios.FirstOrDefault(s => s.Id == _currentState.ScenarioId) ?? Scenarios[0];
@@ -208,6 +222,29 @@ public partial class MainWindowViewModel : ViewModelBase
     public bool IsPrototypeStub => _engine.IsPrototypeStub;
 
     public bool CanRunLivePlayback => !_engine.IsPrototypeStub;
+
+    // Task Scheduling design editing. The card is only useful while that scenario is active.
+    public bool CanEditDesign => !IsPrototypeStub && CurrentState.ScenarioId == "task-scheduling";
+
+    public int AppliedWorkerCount => _appliedWorkerCount;
+
+    public bool HasPendingDesignChanges => DraftWorkerCount != AppliedWorkerCount;
+
+    public bool HasDesignMessage => !string.IsNullOrWhiteSpace(DesignMessage);
+
+    public bool CanAddWorker => CanEditDesign && DraftWorkerCount < TaskSchedulingDesign.MaxWorkers;
+
+    public bool CanRemoveWorker => CanEditDesign && DraftWorkerCount > TaskSchedulingDesign.MinWorkers;
+
+    public string DesignStateText => HasPendingDesignChanges
+        ? $"Active: {AppliedWorkerCount}  ·  Draft: {DraftWorkerCount}"
+        : "Linked automatically";
+
+    public string DesignHintText => DraftWorkerCount == 1
+        ? "No spare worker if this one fails."
+        : HasPendingDesignChanges ? "Applying starts a new run." : string.Empty;
+
+    public bool HasDesignHint => DesignHintText.Length > 0;
 
     public bool CanPlay => CanRunLivePlayback && !IsPlaying;
 
@@ -448,6 +485,13 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsExplainTabSelected));
     }
 
+    partial void OnDraftWorkerCountChanged(int value)
+    {
+        NotifyDesignChanged();
+    }
+
+    partial void OnDesignMessageChanged(string value) => OnPropertyChanged(nameof(HasDesignMessage));
+
     partial void OnHideHeartbeatsChanged(bool value)
     {
         OnPropertyChanged(nameof(HeartbeatToggleLabel));
@@ -521,8 +565,12 @@ public partial class MainWindowViewModel : ViewModelBase
 
         IsPlaying = false;
         _engine.StateChanged -= OnEngineStateChanged;
-        _engine = ScenarioFactory.Create(scenarioId, seed: 42);
+        _engine = CreateScenarioEngine(scenarioId);
         _engine.StateChanged += OnEngineStateChanged;
+
+        // Leaving a scenario drops any pending design edits.
+        DraftWorkerCount = AppliedWorkerCount;
+        DesignMessage = string.Empty;
 
         _suppressScenarioChange = true;
         ActiveScenario = descriptor;
@@ -539,6 +587,7 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(PlayPauseLabel));
         OnPropertyChanged(nameof(HasSelectedEvent));
         OnPropertyChanged(nameof(SelectedEventRoute));
+        NotifyDesignChanged();
         NotifyNavigationChanged();
         RefreshAllDerivedCollections();
         LayoutResetRequested?.Invoke();
@@ -607,6 +656,55 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasSelectedEvent));
         OnPropertyChanged(nameof(SelectedEventRoute));
         RefreshAllDerivedCollections();
+    }
+
+    [RelayCommand]
+    public void AddWorker()
+    {
+        if (!CanAddWorker) return;
+
+        DesignMessage = string.Empty;
+        DraftWorkerCount++;
+    }
+
+    [RelayCommand]
+    public void RemoveWorker()
+    {
+        if (!CanRemoveWorker) return;
+
+        DesignMessage = string.Empty;
+        DraftWorkerCount--;
+    }
+
+    [RelayCommand]
+    public void DiscardDesign()
+    {
+        DraftWorkerCount = AppliedWorkerCount;
+        DesignMessage = string.Empty;
+    }
+
+    [RelayCommand]
+    public void ApplyDesign()
+    {
+        if (!CanEditDesign || !HasPendingDesignChanges) return;
+        _appliedWorkerCount = DraftWorkerCount;
+        SelectScenario(CurrentState.ScenarioId);
+    }
+
+    public string ExportDesign() => new TaskSchedulingDesign(DraftWorkerCount).ToJson();
+
+    public void ImportDesign(string json)
+    {
+        // Parse and validate before touching the draft, so a bad file never mutates the run.
+        var design = TaskSchedulingDesign.FromJson(json);
+
+        if (!CanEditDesign)
+        {
+            throw new InvalidOperationException("Designs can only be edited in Task Scheduling.");
+        }
+
+        DraftWorkerCount = design.WorkerCount;
+        DesignMessage = HasPendingDesignChanges ? "Draft opened." : "Design matches this run.";
     }
 
     [RelayCommand]
@@ -1235,6 +1333,23 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(SimulatedTimeDisplay));
         NotifyActionLabelsChanged();
     }
+
+    private void NotifyDesignChanged()
+    {
+        OnPropertyChanged(nameof(CanEditDesign));
+        OnPropertyChanged(nameof(AppliedWorkerCount));
+        OnPropertyChanged(nameof(HasPendingDesignChanges));
+        OnPropertyChanged(nameof(DesignStateText));
+        OnPropertyChanged(nameof(DesignHintText));
+        OnPropertyChanged(nameof(HasDesignHint));
+        OnPropertyChanged(nameof(CanAddWorker));
+        OnPropertyChanged(nameof(CanRemoveWorker));
+    }
+
+    private ISimulationEngine CreateScenarioEngine(string scenarioId) =>
+        scenarioId == "task-scheduling"
+            ? new DiscreteEventSimulationEngine(new ScenarioConfig(WorkerCount: AppliedWorkerCount), seed: 42)
+            : ScenarioFactory.Create(scenarioId, seed: 42);
 
     private void NotifyActionLabelsChanged()
     {

@@ -2,7 +2,7 @@
 
 **Product:** A visual platform for distributed systems experiments and verification.
 
-**Delivery status:** The desktop workspace currently runs [11 simulations](../README.md#simulation-catalog). The editor, Docker runtimes, recorded traces and automated experiment reports below are planned. See [Architecture](ARCHITECTURE.md) for implementation boundaries.
+**Delivery status:** The desktop workspace runs [11 simulations](../README.md#simulation-catalog). The first editor targets worker counts in Task Scheduling. General graph editing, Docker runtimes, recorded traces and automated experiment reports are planned. See [Architecture](ARCHITECTURE.md) for implementation boundaries.
 
 ## 1. Who uses it and why
 
@@ -12,17 +12,47 @@ The primary interface is a local C# and Avalonia desktop app. A first-time Docke
 
 ## 2. Available today: simulation
 
-The top bar selects a scenario and shows **SIMULATED**, Play/Pause, Step, Reset, speed and simulated time. Explorer lists nodes and modules. The 2.5D canvas shows connections, moving messages and scenario actions. Story contains Packet Flow and Node Info.
+The top bar selects a scenario and shows **SIMULATED**, Play/Pause, Step, Reset, speed and simulated time. Explorer lists nodes and modules. The center shows a flat diagram with moving messages. Story contains Packet Flow and Node Info.
 
 - Select a machine, open it, inspect a module and return with **Esc** without changing the run. Position changes affect the drawing only.
 - **Space** toggles playback, **N** steps through one event and **R** resets. The same settings, seed and ordered actions must reproduce the same event trace.
-- Task Scheduling starts with one client, one coordinator and three workers. The coordinator chooses healthy workers with capacity. Each retry gets a higher attempt number. At most one result is accepted per task; an outdated result cannot replace it.
+- Task Scheduling defaults to one client, one coordinator and three workers. The coordinator chooses healthy workers with capacity. Each retry gets a higher attempt number. At most one result is accepted per task; an outdated result cannot replace it.
 - A crash stops work. The coordinator detects missed heartbeats after a timeout. Delay and drop instead target the next non-heartbeat message: a task can time out while its worker is still healthy.
 - Queue, running and completed counts must match the engine. Simulated values are never presented as measured resource use.
 
 The [normal and crash walkthrough](../README.md#try-a-failure) remains a release check as the platform grows.
 
-## 3. One workspace, multiple views
+### First editor: a Task Scheduling preset
+
+Use a white drawing area with simple outlined rectangles. Show names and short status labels inside the boxes. Keep details in Story, design controls in Explorer, zoom controls above the drawing and run actions below it. No perspective, decorative grid or floating controls covering the diagram.
+
+Center the client above the coordinator. Connect the coordinator to a single row of workers with a shared horizontal branch and vertical lines to each box. This branch represents separate coordinator-to-worker links, not a network bus. Animate each message along its own route.
+
+```text
+Scenario · SIMULATED          Playback · Clock                Panel toggles
+┌───────────────────┬────────────────────────────────┬─────────────────────┐
+│ Explorer          │                                │ Story               │
+│ Design            │        Client                  │ Packet Flow         │
+│ Workers   − 3 +   │          ↓                     │          / Node Info│
+│ Draft actions     │      Coordinator               │                     │
+│ Save / Open       │      ┌────┼────┐               │ Selected object and │
+│ ───────────────── │     W1   W2   W3               │ observed events     │
+│ Active node tree  │                                │                     │
+│   and modules     │     Run actions and faults     │                     │
+└───────────────────┴────────────────────────────────┴─────────────────────┘
+```
+
+| Object | Identity and behavior |
+| --- | --- |
+| Client and coordinator | One of each. Required by this template. |
+| Worker | Numbered from 1 through 6. Add the next number or remove the last. At least one must remain. A second worker is needed for reassignment during a crash. |
+| Link | Generated from client to coordinator and coordinator to each worker. Removing a worker removes its link in the next run. |
+| Draft | Proposed count only. The tree, canvas, story and fault controls always refer to the active run. Discard restores the applied count. |
+| Preset file | Versioned JSON with template, runtime and worker count. It does not capture positions, messages or current health. Opening a file changes only the draft. |
+
+Applying changes starts a fresh paused simulation at time zero. Reset keeps the applied worker count. Switching scenarios drops uncommitted changes and remembers the applied count for this session. Hide the editor for other scenarios. A rejected file must leave both draft and run intact.
+
+## 3. Target: one workspace, multiple views
 
 The following sections define target behavior. A **system template** describes what can be built. A **design** is the user's saved set of components, connections and settings. An **experiment** adds actions and expected outcomes. A **run** is one execution with its own evidence.
 

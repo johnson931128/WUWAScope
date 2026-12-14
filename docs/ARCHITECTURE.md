@@ -5,7 +5,7 @@ The [product spec](PRODUCT_SPEC.md) defines the experience. This guide separates
 ## Running code
 
 ```text
-Avalonia window and isometric canvas
+Avalonia window and topology diagram
           ↓ commands and elapsed frame time       ↑ view data
 MainWindowViewModel
           ↓ typed actions, Step, Reset            ↑ snapshots and events
@@ -21,7 +21,22 @@ ISimulationEngine → selected scenario engine
 | `tests/WUWAScope.App.Tests/` | ViewModel actions, navigation, filters and playback |
 | `tests/WUWAScope.Simulation.Tests/` | Event traces, failure handling and scenario rules |
 
-`App.axaml.cs` starts Task Scheduling. `MainWindow.axaml.cs` forwards input and frame timing. `MainWindowViewModel` reads `ScenarioCatalog.All` and switches engines through `ScenarioFactory.Create`. `IsometricTopologyCanvas` draws the current view. A frame can advance the visual clock but cannot invent a state transition.
+`App.axaml.cs` starts Task Scheduling. `MainWindow.axaml.cs` forwards input and frame timing. `MainWindowViewModel` reads `ScenarioCatalog.All`, creates Task Scheduling with the applied worker count and uses `ScenarioFactory.Create` for other scenarios. `TopologyDiagram` draws the current view. Task Scheduling's tree layout belongs to the desktop, independent of engine coordinates. A frame can advance the visual clock but cannot invent a state transition.
+
+### Task Scheduling preset v1
+
+`Workspace/TaskSchedulingDesign.cs` in the desktop project describes the input to a new simulation. The only editable value is `workerCount`. The template derives numbered workers and their links, so the file does not contain a second copy of the graph.
+
+```json
+{
+  "schemaVersion": 1,
+  "templateId": "task-scheduling",
+  "runtime": "simulation",
+  "workerCount": 3
+}
+```
+
+The editor accepts one to six workers. Opening a preset validates the entire input before replacing the draft. Applying a draft creates the simulation with `ScenarioConfig.WorkerCount`. The simulation remains independent of file pickers, JSON and display controls. A future format that supports arbitrary IDs and wiring needs an explicit migration from this count-based format.
 
 ## Proposed platform boundaries
 

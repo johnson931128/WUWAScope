@@ -1,8 +1,9 @@
 # WUWAScope — Contributor guide
 
 WUWAScope is a visual platform for distributed systems experiments and verification.
-The local .NET 10 / Avalonia app currently runs 11 simulations. Editable designs,
-Docker services, automatic verification and recorded replay are planned.
+The local .NET 10 / Avalonia app runs 11 simulations. Its first editor is limited
+to Task Scheduling worker counts. Free-form wiring, Docker services, automatic
+verification and recorded replay are planned.
 Keep those distinctions visible in documentation, UI labels and progress reports.
 
 ## Before editing
@@ -27,7 +28,8 @@ Desktop paths start at `src/desktop/WUWAScope.App/`. Test paths start at the rep
 | Change actions or state | `Contracts/ISimulationEngine.cs` defines the interface, actions and configuration. Shared records and enums live in `Models/`. |
 | Add or rename a scenario | Match the ID in `Engine/ScenarioFactory.cs` and `Engine/ScenarioCatalog.cs`. Check the scenario picker, actions, inspector and launch flags. |
 | Trace startup and playback | `App.axaml.cs` starts Task Scheduling and reads launch flags. `Views/MainWindow.axaml.cs` passes frame time and input to `ViewModels/MainWindowViewModel.cs`. |
-| Change the workspace | Edit `Views/MainWindow.axaml` for layout and `Controls/IsometricTopologyCanvas.cs` for drawing and pointer interaction. Keep state mapping in the ViewModel. |
+| Change the workspace | Edit `Views/MainWindow.axaml` for layout and `Controls/TopologyDiagram.cs` for drawing and pointer interaction. Keep state mapping in the ViewModel. |
+| Change the editor | See `Workspace/TaskSchedulingDesign.cs` and the preset schema in the architecture guide. Draft edits and file loading must never mutate an active run. |
 | Verify behavior | `tests/WUWAScope.Simulation.Tests/` covers engines. `tests/WUWAScope.App.Tests/` covers ViewModel interactions. Both use xUnit. |
 
 ## Platform design rules
@@ -46,7 +48,7 @@ Desktop paths start at `src/desktop/WUWAScope.App/`. Test paths start at the rep
 - **Show cause and effect.** Use typed actions and stable IDs. Record each meaningful change with event ID, simulated time, sequence, type, source, target and cause where applicable, and structured details. Make delay, drop and retry rules explicit.
 - **Keep playback honest.** Pause freezes simulated time. Step processes one event if available. Speed affects only playback. Animate packets between their simulated send and delivery times. Derive status, history and metrics from engine state; label numbers **Simulated** and explain calculations.
 - **Preserve Task Scheduling guarantees.** A crashed worker cannot take new work until recovery. The coordinator detects missed heartbeats after a timeout. Requeue lost work with a higher attempt number. Accept at most one final result per task and ignore outdated replies. Keep task counts consistent with state. Retries do not guarantee exactly-once execution.
-- **Preserve navigation.** Keep the top controls, Explorer, 2.5D canvas with action dock, and Story panel (Packet Flow / Node Info) in sync. `Cluster → Node → Module` and `Esc` must preserve playback and state. Use original visuals, readable contrast, visible keyboard focus, text or icons alongside color, and layouts that work at smaller sizes and high display scales.
+- **Preserve navigation.** Keep the top controls, Explorer, flat topology diagram and Story panel in sync. Use simple outlined boxes on white with controls outside the drawing. `Cluster → Node → Module` and `Esc` must preserve playback and state. Use readable contrast, visible keyboard focus, text alongside color, and layouts that work at smaller sizes and high display scales.
 
 ## Theory and teaching models
 
@@ -63,8 +65,8 @@ dotnet test WUWAScope.slnx
 dotnet run --project src/desktop/WUWAScope.App
 ```
 
-1. Add or update tests for changed behavior. Cover event order, reset/replay, timeouts, retries, late results and recovery for engine changes; cover navigation, playback, event selection and fault controls for UI changes.
-2. Check both paths in the running desktop app using **Task Scheduling → Packet Flow**:
+1. Keep testing proportional. Prefer existing coverage and a small number of meaningful workflow checks. Avoid exhaustive input matrices and repeated runs unless a failure or change requires them.
+2. For changes affecting Task Scheduling, use the relevant desktop walkthrough in **Task Scheduling → Packet Flow**:
    - **Normal:** Play the initial job. Confirm the coordinator accepts A1 and the client receives the reply.
    - **Crash:** Reset, then Step until Worker 1 starts T1. Click **Crash Worker 1** and resume. Confirm timeout, requeue, Worker 2 completing A2, and the client reply.
 3. For live work, check startup, readiness, faults, evidence gaps and run-scoped cleanup against the product spec. Report a missing Docker environment as a blocker to live checks, not as a simulation failure.

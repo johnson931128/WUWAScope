@@ -1,0 +1,79 @@
+using WUWAScope.App.ViewModels;
+using WUWAScope.Simulation.Engine;
+using WUWAScope.Simulation.Models;
+
+namespace WUWAScope.App.Tests;
+
+public sealed class WorkspaceFlowTests
+{
+    [Fact]
+    public void SavedDraft_OpensWithoutDisturbingPlayback_AndAppliesAsFreshRun()
+    {
+        var editor = new MainWindowViewModel(new DiscreteEventSimulationEngine());
+        editor.AddWorker();
+        var json = editor.ExportDesign();
+        editor.DiscardDesign();
+        Assert.Equal(3, editor.DraftWorkerCount);
+
+        var vm = new MainWindowViewModel(new DiscreteEventSimulationEngine());
+        vm.StepSimulation();
+        vm.PlaySimulation();
+        var original = vm.CurrentState;
+        vm.ImportDesign(json);
+        Assert.Equal(4, vm.DraftWorkerCount);
+        const string invalid = """{"schemaVersion":1,"templateId":"task-scheduling","runtime":"simulation","workerCount":0}""";
+        Assert.Throws<FormatException>(() => vm.ImportDesign(invalid));
+        Assert.Equal(4, vm.DraftWorkerCount);
+        Assert.Same(original, vm.CurrentState);
+        Assert.True(vm.IsPlaying);
+
+        vm.ApplyDesign();
+        Assert.False(vm.IsPlaying);
+        Assert.Empty(vm.CurrentState.EventLog);
+        Assert.Equal(0, vm.VisualTimeMs);
+        Assert.Contains(vm.ClusterNodes, n => n.Id == "worker-4");
+        Assert.Contains(vm.CurrentState.Links, l => l.TargetNodeId == "worker-4");
+        vm.StepSimulation();
+        vm.ResetSimulation();
+        Assert.Equal(6, vm.CurrentState.Nodes.Count);
+        vm.RemoveWorker();
+        vm.SelectScenario("logical-clocks");
+        Assert.False(vm.CanEditDesign);
+        vm.SelectScenario("task-scheduling");
+        Assert.Equal(4, vm.DraftWorkerCount);
+        Assert.Equal(6, vm.CurrentState.Nodes.Count);
+    }
+
+    [Fact]
+    public void TwoWorkerDesign_RecoversFromCrashWithoutSchedulingRemovedWorker()
+    {
+        var vm = new MainWindowViewModel(new DiscreteEventSimulationEngine());
+        vm.SelectNode("worker-3");
+        vm.RemoveWorker();
+        vm.ApplyDesign();
+        Assert.DoesNotContain(vm.CurrentState.Nodes, n => n.Id == "worker-3");
+        Assert.DoesNotContain(vm.CurrentState.Links, l =>
+            l.TargetNodeId == "worker-3" || l.SourceNodeId == "worker-3");
+        Assert.NotEqual("worker-3", vm.SelectedNodeId);
+
+        AdvanceTo(SimulationEventType.TaskStarted);
+        vm.SelectNode("worker-1");
+        vm.ToggleCrashTargetWorker();
+        AdvanceTo(SimulationEventType.ClientResponded);
+        var task = Assert.Single(vm.CurrentState.Tasks);
+        Assert.Equal("A2", task.AcceptedAttemptId);
+        Assert.Contains(vm.CurrentState.EventLog, e => e.Type == SimulationEventType.TaskRequeued);
+        Assert.Contains(vm.CurrentState.EventLog, e =>
+            e.Type == SimulationEventType.TaskDispatched && e.TargetNodeId == "worker-2");
+
+        void AdvanceTo(SimulationEventType type)
+        {
+            for (var i = 0; i < 120; i++)
+            {
+                vm.StepSimulation();
+                if (vm.CurrentState.EventLog.Last().Type == type) return;
+            }
+            Assert.Fail($"Did not reach {type}.");
+        }
+    }
+}

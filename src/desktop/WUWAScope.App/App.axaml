@@ -3,11 +3,10 @@
              x:Class="WUWAScope.App.App"
              RequestedThemeVariant="Light">
   <Application.Resources>
-    <!-- Warm Editorial 2.5D Palette -->
-    <Color x:Key="PaperBgColor">#FAF6EE</Color>
-    <Color x:Key="PanelBgColor">#FFFDF9</Color>
-    <Color x:Key="PanelSubtleBgColor">#F5EFE4</Color>
-    <Color x:Key="PanelBorderColor">#E3DACB</Color>
+    <Color x:Key="PaperBgColor">#FFFFFF</Color>
+    <Color x:Key="PanelBgColor">#FFFFFF</Color>
+    <Color x:Key="PanelSubtleBgColor">#F1F4F8</Color>
+    <Color x:Key="PanelBorderColor">#DDE2E9</Color>
     <Color x:Key="InkColor">#1E2430</Color>
     <Color x:Key="MutedInkColor">#646D7C</Color>
     <Color x:Key="AccentAmberColor">#F6D794</Color>
@@ -42,7 +41,7 @@
       <Setter Property="Foreground" Value="#FFFFFF" />
       <Setter Property="BorderBrush" Value="{StaticResource InkBrush}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="CornerRadius" Value="4" />
       <Setter Property="Padding" Value="13,5" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="FontSize" Value="12" />
@@ -60,7 +59,7 @@
       <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
       <Setter Property="BorderBrush" Value="{StaticResource PanelBorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="CornerRadius" Value="4" />
       <Setter Property="Padding" Value="11,5" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="FontSize" Value="12" />
@@ -68,20 +67,20 @@
     </Style>
 
     <Style Selector="Button.pill:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#F3ECDF" />
-      <Setter Property="BorderBrush" Value="#C9BFA9" />
+      <Setter Property="Background" Value="{StaticResource PanelSubtleBgBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource MutedInkBrush}" />
     </Style>
 
     <Style Selector="Button.pill:disabled">
       <Setter Property="Opacity" Value="0.45" />
     </Style>
 
-    <!-- Ultra-light Borderless Ghost Button for Top Bar & Floating Docks -->
+    <!-- Toolbar actions -->
     <Style Selector="Button.ghost">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
       <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="CornerRadius" Value="4" />
       <Setter Property="Padding" Value="9,5" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="FontSize" Value="12" />
@@ -89,7 +88,7 @@
     </Style>
 
     <Style Selector="Button.ghost:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#EFE8DA" />
+      <Setter Property="Background" Value="{StaticResource PanelSubtleBgBrush}" />
     </Style>
 
     <Style Selector="Button.ghost:disabled">
@@ -102,7 +101,7 @@
       <Setter Property="Foreground" Value="{StaticResource MutedInkBrush}" />
       <Setter Property="BorderBrush" Value="{StaticResource PanelBorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="CornerRadius" Value="4" />
       <Setter Property="Padding" Value="8,3" />
       <Setter Property="FontSize" Value="11" />
       <Setter Property="FontWeight" Value="SemiBold" />
@@ -110,7 +109,7 @@
     </Style>
 
     <Style Selector="Button.chip:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#EFE8DA" />
+      <Setter Property="Background" Value="{StaticResource PanelSubtleBgBrush}" />
       <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
     </Style>
 
@@ -125,7 +124,7 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Foreground" Value="{StaticResource MutedInkBrush}" />
       <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="CornerRadius" Value="3" />
       <Setter Property="Padding" Value="10,5" />
       <Setter Property="FontSize" Value="12" />
       <Setter Property="FontWeight" Value="SemiBold" />
@@ -139,15 +138,6 @@
     <Style Selector="Button.seg-tab.selected">
       <Setter Property="Background" Value="#FFFFFF" />
       <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
-    </Style>
-
-    <!-- Subtle Floating Pill Container (Canvas Overlays) -->
-    <Style Selector="Border.floating-dock">
-      <Setter Property="Background" Value="#FAFFFDF9" />
-      <Setter Property="BorderBrush" Value="#D6CBB8" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="18" />
-      <Setter Property="BoxShadow" Value="0 4 14 0 #1A1E2430" />
     </Style>
 
     <Style Selector="Border.badge-pill">
@@ -171,12 +161,12 @@
     </Style>
 
     <Style Selector="Button.tree-row:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#EFE8DA" />
+      <Setter Property="Background" Value="{StaticResource PanelSubtleBgBrush}" />
     </Style>
 
     <Style Selector="Button.tree-row.selected">
-      <Setter Property="Background" Value="#E7F4EC" />
-      <Setter Property="Foreground" Value="#145A32" />
+      <Setter Property="Background" Value="#EDF4FF" />
+      <Setter Property="Foreground" Value="#174EAC" />
     </Style>
 
     <Style Selector="Button.tree-chevron">
@@ -191,7 +181,7 @@
     </Style>
 
     <Style Selector="Button.tree-chevron:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#E5DCCB" />
+      <Setter Property="Background" Value="{StaticResource PanelSubtleBgBrush}" />
     </Style>
 
     <!-- Vertical Story Step Row (Clean, borderless hoverable row) -->
@@ -206,11 +196,11 @@
     </Style>
 
     <Style Selector="Button.story-row:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#F3ECDF" />
+      <Setter Property="Background" Value="{StaticResource PanelSubtleBgBrush}" />
     </Style>
 
     <Style Selector="Button.story-row.selected">
-      <Setter Property="Background" Value="#E9F6EE" />
+      <Setter Property="Background" Value="#EDF4FF" />
     </Style>
   </Application.Styles>
 </Application>

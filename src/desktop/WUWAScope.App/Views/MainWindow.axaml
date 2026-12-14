@@ -25,9 +25,7 @@
 
         <!-- Left: Brand + Scenario Picker + Simulated Badge -->
         <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-          <Border Background="{StaticResource InkBrush}" CornerRadius="7" Padding="8,4">
-            <TextBlock Text="WUWAScope" Foreground="White" FontWeight="Bold" FontSize="12.5" />
-          </Border>
+          <TextBlock Text="WUWAScope" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" />
 
           <ComboBox ItemsSource="{Binding Scenarios}"
                     SelectedItem="{Binding ActiveScenario}"
@@ -42,14 +40,8 @@
             </ComboBox.ItemTemplate>
           </ComboBox>
 
-          <Border CornerRadius="10"
-                  Padding="8,3"
-                  Background="#EAF7EF"
-                  BorderBrush="#A6DFBC"
-                  BorderThickness="1"
-                  VerticalAlignment="Center">
-            <TextBlock Text="SIMULATED" FontSize="10" FontWeight="Bold" Foreground="#1E7B48" />
-          </Border>
+          <TextBlock Text="SIMULATED" FontSize="10" FontWeight="Bold"
+                     Foreground="{StaticResource MutedInkBrush}" VerticalAlignment="Center" />
 
           <Border CornerRadius="10"
                   Padding="8,3"
@@ -68,11 +60,7 @@
                     Spacing="8"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center">
-          <Border Background="{StaticResource PanelSubtleBgBrush}"
-                  BorderBrush="{StaticResource PanelBorderBrush}"
-                  BorderThickness="1"
-                  CornerRadius="16"
-                  Padding="4,3">
+          <Border Padding="2">
             <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
               <Button Classes="pill-primary"
                       Content="{Binding PlayPauseLabel}"
@@ -81,12 +69,12 @@
                       IsEnabled="{Binding CanRunLivePlayback}"
                       ToolTip.Tip="Play or Pause simulation (Shortcut: Space)" />
               <Button Classes="ghost"
-                      Content="⏭ Step"
+                      Content="Step"
                       Command="{Binding StepSimulationCommand}"
                       IsEnabled="{Binding CanRunLivePlayback}"
                       ToolTip.Tip="Advance exactly one event (Shortcut: N)" />
               <Button Classes="ghost"
-                      Content="↺"
+                      Content="Reset"
                       Padding="8,4"
                       Command="{Binding ResetSimulationCommand}"
                       ToolTip.Tip="Reset to t = 0 ms (Shortcut: R)" />
@@ -113,13 +101,13 @@
         <!-- Right: Two Minimalist Panel Toggles -->
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
           <Button Classes="ghost"
-                  Content="◧ Explorer"
+                  Content="Explorer"
                   FontSize="11.5"
                   Foreground="{StaticResource MutedInkBrush}"
                   ToolTip.Tip="Show or hide Left Explorer"
                   Command="{Binding ToggleLeftSidebarCommand}" />
           <Button Classes="ghost"
-                  Content="◨ Story"
+                  Content="Story"
                   FontSize="11.5"
                   Foreground="{StaticResource MutedInkBrush}"
                   ToolTip.Tip="Show or hide Right Panel"
@@ -138,9 +126,110 @@
               Background="{StaticResource PanelBgBrush}"
               BorderBrush="{StaticResource PanelBorderBrush}"
               BorderThickness="0,0,1,0">
-        <Grid RowDefinitions="Auto,*,Auto">
+        <Grid RowDefinitions="Auto,Auto,*,Auto">
 
-          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="12,10,8,6">
+          <!-- Compact Task Scheduling design card: worker-count draft above the Explorer tree -->
+          <Border Grid.Row="0"
+                  Padding="12"
+                  BorderBrush="{StaticResource PanelBorderBrush}"
+                  BorderThickness="0,0,0,1"
+                  IsVisible="{Binding CanEditDesign}">
+            <StackPanel Spacing="8">
+              <TextBlock Text="DESIGN" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource MutedInkBrush}" />
+
+              <TextBlock Text="1 Client  →  1 Coordinator" FontSize="11" FontWeight="SemiBold" />
+
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Grid.Column="0" Spacing="1" VerticalAlignment="Center">
+                  <TextBlock Text="Workers" FontSize="11.5" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding DesignStateText}"
+                             FontSize="10.5"
+                             Foreground="{StaticResource MutedInkBrush}"
+                             TextWrapping="Wrap" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="1" VerticalAlignment="Center">
+                  <Button Classes="pill"
+                          Content="−"
+                          AutomationProperties.Name="Remove worker"
+                          Padding="6,1"
+                          FontSize="13"
+                          Command="{Binding RemoveWorkerCommand}"
+                          IsEnabled="{Binding CanRemoveWorker}"
+                          ToolTip.Tip="Remove the last worker from the draft (minimum 1)" />
+                  <TextBlock Text="{Binding DraftWorkerCount}"
+                             MinWidth="16"
+                             FontSize="12"
+                             FontWeight="Bold"
+                             TextAlignment="Center"
+                             VerticalAlignment="Center" />
+                  <Button Classes="pill"
+                          Content="+"
+                          AutomationProperties.Name="Add worker"
+                          Padding="6,1"
+                          FontSize="13"
+                          Command="{Binding AddWorkerCommand}"
+                          IsEnabled="{Binding CanAddWorker}"
+                          ToolTip.Tip="Add one worker to the draft (maximum 6)" />
+                </StackPanel>
+              </Grid>
+
+              <TextBlock Text="{Binding DesignHintText}"
+                         IsVisible="{Binding HasDesignHint}"
+                         FontSize="11"
+                         Foreground="{StaticResource MutedInkBrush}"
+                         TextWrapping="Wrap" />
+
+              <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasPendingDesignChanges}">
+                <Button Classes="pill-primary"
+                        Content="Apply &amp; Reset"
+                        Padding="8,3"
+                        FontSize="11"
+                        Command="{Binding ApplyDesignCommand}"
+                        ToolTip.Tip="Rebuild the simulation with the draft worker count and reset to t = 0 ms" />
+                <Button Classes="ghost"
+                        Content="Discard"
+                        Padding="6,3"
+                        FontSize="11"
+                        Command="{Binding DiscardDesignCommand}"
+                        ToolTip.Tip="Restore the applied worker count and keep the current run" />
+              </StackPanel>
+
+              <Grid ColumnDefinitions="*,*">
+                <Button Grid.Column="0"
+                        Classes="ghost"
+                        Content="Save"
+                        Margin="0,0,2,0"
+                        Padding="6,2"
+                        FontSize="10.5"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        Click="OnSaveDesignClicked"
+                        ToolTip.Tip="Save this draft design as JSON (worker count only)" />
+                <Button Grid.Column="1"
+                        Classes="ghost"
+                        Content="Open"
+                        Margin="2,0,0,0"
+                        Padding="6,2"
+                        FontSize="10.5"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        Click="OnOpenDesignClicked"
+                        ToolTip.Tip="Open a saved design into the draft without resetting the run" />
+              </Grid>
+
+              <TextBlock Text="{Binding DesignMessage}"
+                         IsVisible="{Binding HasDesignMessage}"
+                         FontSize="11"
+                         MaxLines="3"
+                         TextTrimming="CharacterEllipsis"
+                         ToolTip.Tip="{Binding DesignMessage}"
+                         Foreground="#9A5B13"
+                         TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+
+          <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="12,10,8,6">
             <TextBlock Grid.Column="0"
                        Text="EXPLORER"
                        FontSize="10.5"
@@ -157,7 +246,7 @@
                     Command="{Binding SelectClusterOverviewCommand}" />
           </Grid>
 
-          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="6,0,6,8">
+          <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="6,0,6,8">
             <ItemsControl ItemsSource="{Binding ClusterNodes}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:NodeOutlineItem">
@@ -176,10 +265,8 @@
                               Classes.selected="{Binding IsSelected}"
                               Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectNodeCommand}"
                               CommandParameter="{Binding Id}">
-                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                          <TextBlock Text="{Binding RoleGlyph}" FontSize="12" Foreground="{StaticResource MutedInkBrush}" VerticalAlignment="Center" />
-                          <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" />
-                        </StackPanel>
+                        <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                       </Button>
 
                       <Button Grid.Column="2"
@@ -222,12 +309,12 @@
           </ScrollViewer>
 
           <!-- Subtle Footer Link to Theory Notes -->
-          <Border Grid.Row="2"
+          <Border Grid.Row="3"
                   BorderBrush="{StaticResource PanelBorderBrush}"
                   BorderThickness="0,1,0,0"
                   Padding="8,6">
             <Button Classes="ghost"
-                    Content="📖 Course Theory Notes ↗"
+                    Content="Course notes ↗"
                     FontSize="11.5"
                     Foreground="{StaticResource MutedInkBrush}"
                     HorizontalAlignment="Stretch"
@@ -243,9 +330,9 @@
                     Background="Transparent"
                     ResizeDirection="Columns" />
 
-      <!-- CENTER FULL-HEIGHT 2.5D ISOMETRIC CANVAS -->
-      <Grid Grid.Column="2">
-        <controls:IsometricTopologyCanvas x:Name="TopologyCanvas"
+      <!-- Keep navigation and actions outside the drawing area. -->
+      <Grid Grid.Column="2" RowDefinitions="Auto,*,Auto" Background="White">
+        <controls:TopologyDiagram x:Name="TopologyCanvas" Grid.Row="1" ClipToBounds="True"
                                           SimulationState="{Binding CurrentState}"
                                           VisualTimeMs="{Binding VisualTimeMs}"
                                           ActiveNode="{Binding ActiveNode}"
@@ -253,74 +340,43 @@
                                           SelectedModuleId="{Binding SelectedModuleId}"
                                           HighlightedEvent="{Binding SelectedEvent}" />
 
-        <!-- Top-Left Floating Breadcrumb -->
-        <StackPanel Orientation="Horizontal"
-                    Spacing="6"
-                    Margin="16,14"
-                    HorizontalAlignment="Left"
-                    VerticalAlignment="Top">
-          <Button Classes="pill-primary"
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="10,6">
+          <Button Classes="ghost"
                   Content="← Cluster"
                   IsVisible="{Binding IsInNodeOrModuleView}"
                   Command="{Binding NavigateToClusterCommand}" />
-          <Border Classes="floating-dock" Padding="12,6">
-            <TextBlock Text="{Binding BreadcrumbText}" FontWeight="SemiBold" FontSize="12" />
-          </Border>
-        </StackPanel>
+          <TextBlock Grid.Column="1" Text="{Binding BreadcrumbText}" TextTrimming="CharacterEllipsis"
+                     Foreground="{StaticResource MutedInkBrush}" VerticalAlignment="Center" Margin="6,0" FontSize="12" />
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2">
+            <Button Classes="ghost" Content="−" Padding="7,2" Click="OnZoomOutClicked" AutomationProperties.Name="Zoom out" />
+            <TextBlock Text="{Binding #TopologyCanvas.ZoomLabel}" FontSize="11" TextAlignment="Center"
+                       Foreground="{StaticResource MutedInkBrush}" MinWidth="38" VerticalAlignment="Center" />
+            <Button Classes="ghost" Content="+" Padding="7,2" Click="OnZoomInClicked" AutomationProperties.Name="Zoom in" />
+            <Button Classes="ghost" Content="Fit" Padding="7,2" FontSize="11" Click="OnFitViewClicked" />
+            <Button Classes="ghost" Content="Arrange" Padding="7,2" FontSize="11" ToolTip.Tip="Reset dragged node positions" Click="OnResetLayoutClicked" />
+          </StackPanel>
+        </Grid>
 
-        <!-- Bottom-Center Floating Scenario Action Dock (Figma/Excalidraw feel) -->
-        <Border Classes="floating-dock"
-                Margin="16,0,16,18"
-                Padding="6,5"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Bottom">
-          <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+        <Border Grid.Row="2" BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="0,1,0,0" Padding="6,7">
+          <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center">
             <Button Classes="ghost"
                     Content="{Binding Action1Label}"
                     Command="{Binding ExecuteAction1Command}"
                     IsEnabled="{Binding CanRunLivePlayback}" />
-            <Border Width="1" Height="18" Background="{StaticResource PanelBorderBrush}" Margin="2,0" />
             <Button Classes="ghost"
                     Content="{Binding Action2Label}"
                     Command="{Binding ExecuteAction2Command}"
                     IsEnabled="{Binding CanRunLivePlayback}" />
-            <Border Width="1" Height="18" Background="{StaticResource PanelBorderBrush}" Margin="2,0" />
             <Button Classes="ghost"
                     Content="{Binding Action3Label}"
                     Command="{Binding ExecuteAction3Command}"
                     IsEnabled="{Binding CanRunLivePlayback}" />
-            <Border Width="1"
-                    Height="18"
-                    Background="{StaticResource PanelBorderBrush}"
-                    Margin="2,0"
-                    IsVisible="{Binding ShowAction4}" />
             <Button Classes="ghost"
                     Content="{Binding Action4Label}"
                     Command="{Binding ExecuteAction4Command}"
                     IsVisible="{Binding ShowAction4}"
                     IsEnabled="{Binding CanRunLivePlayback}" />
-          </StackPanel>
-        </Border>
-
-        <!-- Top-Right Compact Zoom Pill (Opposite Top-Left Breadcrumb — zero collision with bottom Action Dock) -->
-        <Border Classes="floating-dock"
-                Margin="0,14,16,0"
-                Padding="5,4"
-                HorizontalAlignment="Right"
-                VerticalAlignment="Top">
-          <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-            <Button Classes="ghost" Content="−" Padding="7,2" Click="OnZoomOutClicked" />
-            <TextBlock Text="{Binding #TopologyCanvas.ZoomLabel}"
-                       FontSize="11"
-                       FontWeight="Bold"
-                       Foreground="{StaticResource MutedInkBrush}"
-                       MinWidth="38"
-                       TextAlignment="Center"
-                       VerticalAlignment="Center" />
-            <Button Classes="ghost" Content="+" Padding="7,2" Click="OnZoomInClicked" />
-            <Button Classes="ghost" Content="Fit" Padding="7,2" FontSize="11" Click="OnFitViewClicked" />
-            <Button Classes="ghost" Content="↺" Padding="6,2" FontSize="11" ToolTip.Tip="Reset dragged node positions" Click="OnResetLayoutClicked" />
-          </StackPanel>
+          </WrapPanel>
         </Border>
       </Grid>
 
@@ -376,7 +432,7 @@
                   Padding="12,8"
                   BorderBrush="{StaticResource PanelBorderBrush}"
                   BorderThickness="0,0,0,1">
-            <Border Background="{StaticResource PanelSubtleBgBrush}" CornerRadius="10" Padding="3">
+            <Border Background="{StaticResource PanelSubtleBgBrush}" CornerRadius="4" Padding="3">
               <Grid ColumnDefinitions="*,*">
                 <Button Grid.Column="0"
                         Classes="seg-tab"
