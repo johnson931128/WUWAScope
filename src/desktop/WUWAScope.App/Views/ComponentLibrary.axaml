@@ -81,8 +81,7 @@
                             IsEnabled="{Binding IsEnabled}"
                             ToolTip.Tip="{Binding ToolTip}"
                             AutomationProperties.Name="{Binding AutomationName}"
-                            Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).ActivateComponentCommand}"
-                            CommandParameter="{Binding}">
+                            Click="OnTileClicked">
                       <StackPanel Spacing="2" HorizontalAlignment="Stretch">
                         <views:ComponentGlyph Kind="{Binding GlyphKind}"
                                               Width="42"

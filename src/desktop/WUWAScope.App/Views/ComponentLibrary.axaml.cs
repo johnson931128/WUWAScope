@@ -1,14 +1,130 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.VisualTree;
+using WUWAScope.App.Controls;
+using WUWAScope.App.ViewModels;
 
 namespace WUWAScope.App.Views;
 
 public partial class ComponentLibrary : UserControl
 {
+    private const double TileDragThresholdPx = 6.0;
+    private static readonly TimeSpan ClickSuppressionWindow = TimeSpan.FromMilliseconds(300);
+
+    private Button? _pressedTile;
+    private ComponentTileItem? _pressedTileItem;
+    private Point _tilePressStart;
+    private bool _isTileDragInProgress;
+    private DateTime _lastTileDragEndUtc = DateTime.MinValue;
+
     public ComponentLibrary()
     {
         InitializeComponent();
+
+        // Buttons mark pointer press/release as handled, so listen during the tunnel
+        // phase to follow a drag before the tile turns the gesture into a click.
+        AddHandler(PointerPressedEvent, OnLibraryPointerPressed, RoutingStrategies.Tunnel);
+        AddHandler(PointerMovedEvent, OnLibraryPointerMoved, RoutingStrategies.Tunnel);
+        AddHandler(PointerReleasedEvent, OnLibraryPointerReleased, RoutingStrategies.Tunnel);
+    }
+
+    private void OnTileClicked(object? sender, RoutedEventArgs e)
+    {
+        // A drag ends with the pointer over the tile; the Button can still raise Click.
+        // Ignore that click so dragging never also adds a second worker.
+        if (DateTime.UtcNow - _lastTileDragEndUtc < ClickSuppressionWindow)
+        {
+            return;
+        }
+
+        if (sender is Button { DataContext: ComponentTileItem tile } &&
+            DataContext is MainWindowViewModel vm)
+        {
+            vm.ActivateComponent(tile);
+        }
+    }
+
+    private void OnLibraryPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        var button = FindTileButton(e.Source);
+        if (button?.DataContext is not ComponentTileItem { IsDraftAdd: true, IsEnabled: true } tile ||
+            !e.GetCurrentPoint(button).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        _pressedTile = button;
+        _pressedTileItem = tile;
+        _tilePressStart = e.GetPosition(this);
+        // Button captures the press and must keep it through its own click handler.
+    }
+
+    private async void OnLibraryPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_isTileDragInProgress ||
+            _pressedTile is null ||
+            _pressedTileItem is not { IsDraftAdd: true, IsEnabled: true } ||
+            !e.GetCurrentPoint(_pressedTile).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        var position = e.GetPosition(this);
+        var dx = position.X - _tilePressStart.X;
+        var dy = position.Y - _tilePressStart.Y;
+        if (Math.Sqrt(dx * dx + dy * dy) < TileDragThresholdPx)
+        {
+            return;
+        }
+
+        _isTileDragInProgress = true;
+        try
+        {
+            var data = new DataObject();
+            data.Set(TopologyDiagram.WorkerDragFormat, "task-scheduling");
+            await DragDrop.DoDragDrop(e, data, DragDropEffects.Copy);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Worker drag could not start: {ex}");
+        }
+        finally
+        {
+            if (_pressedTile is not null)
+            {
+                e.Pointer.Capture(null);
+            }
+
+            _lastTileDragEndUtc = DateTime.UtcNow;
+            _isTileDragInProgress = false;
+            _pressedTile = null;
+            _pressedTileItem = null;
+        }
+    }
+
+    private void OnLibraryPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_isTileDragInProgress)
+        {
+            return;
+        }
+
+        _pressedTile = null;
+        _pressedTileItem = null;
+    }
+
+    private static Button? FindTileButton(object? source)
+    {
+        if (source is Button button)
+        {
+            return button;
+        }
+
+        return (source as Visual)?.FindAncestorOfType<Button>();
     }
 }
 

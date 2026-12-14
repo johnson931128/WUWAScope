@@ -261,7 +261,7 @@ public partial class MainWindowViewModel
         var workerToolTip = !CanEditDesign
             ? "Worker editing is not available for this run."
             : CanAddWorker
-                ? $"Adds worker-{DraftWorkerCount + 1} to the draft. {DraftWorkerCount} of {TaskSchedulingDesign.MaxWorkers} workers selected."
+                ? $"Click to add a worker or drag onto the canvas. {DraftWorkerCount} of {TaskSchedulingDesign.MaxWorkers} workers in the draft."
                 : $"Worker limit reached ({TaskSchedulingDesign.MaxWorkers}). Remove a worker from the draft to change the pool.";
 
         var worker = new ComponentTileItem(

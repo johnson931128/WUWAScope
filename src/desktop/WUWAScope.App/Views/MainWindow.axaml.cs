@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -13,6 +14,8 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _playbackTimer;
     private readonly Stopwatch _frameClock = Stopwatch.StartNew();
     private double _lastFrameSeconds;
+    private MainWindowViewModel? _attachedViewModel;
+    private string? _lastScenarioId;
 
     public MainWindow()
     {
@@ -42,11 +45,30 @@ public partial class MainWindow : Window
             }
         };
 
+        TopologyCanvas.WorkerDropRequested += (x, y) =>
+            DataContext is MainWindowViewModel vm ? vm.AddWorkerAt(x, y) : null;
+
+        TopologyCanvas.WorkerRemoveRequested += workerNumber =>
+        {
+            if (DataContext is MainWindowViewModel vm)
+            {
+                vm.RemoveWorkerByNumber(workerNumber);
+            }
+        };
+
+        TopologyCanvas.WorkerMoveRequested += (workerNumber, x, y) =>
+        {
+            if (DataContext is MainWindowViewModel vm)
+            {
+                vm.MoveWorker(workerNumber, x, y);
+            }
+        };
+
         DataContextChanged += (_, _) =>
         {
             if (DataContext is MainWindowViewModel vm)
             {
-                vm.LayoutResetRequested += () => TopologyCanvas.ResetCustomLayout();
+                AttachViewModel(vm);
             }
         };
 
@@ -59,6 +81,45 @@ public partial class MainWindow : Window
         _playbackTimer.Start();
 
         Closed += (_, _) => _playbackTimer.Stop();
+    }
+
+    private void AttachViewModel(MainWindowViewModel vm)
+    {
+        if (ReferenceEquals(_attachedViewModel, vm))
+        {
+            return;
+        }
+
+        if (_attachedViewModel is not null)
+        {
+            _attachedViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        }
+
+        _attachedViewModel = vm;
+        _lastScenarioId = vm.CurrentState.ScenarioId;
+        vm.PropertyChanged += OnViewModelPropertyChanged;
+        vm.LayoutResetRequested += () => TopologyCanvas.ResetCustomLayout();
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (sender is not MainWindowViewModel vm ||
+            e.PropertyName != nameof(MainWindowViewModel.CurrentState))
+        {
+            return;
+        }
+
+        var scenarioId = vm.CurrentState.ScenarioId;
+        if (string.Equals(scenarioId, _lastScenarioId, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        // A new template starts from its own layout. Applying a draft in the same template
+        // keeps the stored worker positions so surviving nodes stay where the user put them.
+        _lastScenarioId = scenarioId;
+        TopologyCanvas.ResetCustomLayout();
+        vm.ClearWorkerPositions();
     }
 
     private void OnPlaybackTick(object? sender, EventArgs e)
@@ -88,7 +149,11 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (e.Key == Key.Escape && vm.CanGoBack)
+        if (e.Key == Key.Delete && TopologyCanvas.TryRemoveSelectedWorker())
+        {
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && vm.CanGoBack)
         {
             vm.GoBackCommand.Execute(null);
             e.Handled = true;
@@ -116,7 +181,14 @@ public partial class MainWindow : Window
 
     private void OnFitViewClicked(object? sender, RoutedEventArgs e) => TopologyCanvas.FitToView();
 
-    private void OnResetLayoutClicked(object? sender, RoutedEventArgs e) => TopologyCanvas.ResetCustomLayout();
+    private void OnResetLayoutClicked(object? sender, RoutedEventArgs e)
+    {
+        TopologyCanvas.ResetCustomLayout();
+        if (DataContext is MainWindowViewModel vm)
+        {
+            vm.ClearWorkerPositions();
+        }
+    }
 
     private async void OnSaveDesignClicked(object? sender, RoutedEventArgs e)
     {

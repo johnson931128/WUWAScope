@@ -48,13 +48,15 @@ public sealed class WorkspaceFlowTests
     public void TwoWorkerDesign_RecoversFromCrashWithoutSchedulingRemovedWorker()
     {
         var vm = new MainWindowViewModel(new DiscreteEventSimulationEngine());
-        vm.SelectNode("worker-3");
-        vm.RemoveWorker();
+        vm.SelectNode("worker-2");
+        vm.MoveWorker(3, 135, 220);
+        vm.RemoveWorkerByNumber(2);
         vm.ApplyDesign();
-        Assert.DoesNotContain(vm.CurrentState.Nodes, n => n.Id == "worker-3");
+        Assert.DoesNotContain(vm.CurrentState.Nodes, n => n.Id == "worker-2");
+        Assert.Equal(135, vm.WorkerPositions[3].X);
         Assert.DoesNotContain(vm.CurrentState.Links, l =>
-            l.TargetNodeId == "worker-3" || l.SourceNodeId == "worker-3");
-        Assert.NotEqual("worker-3", vm.SelectedNodeId);
+            l.TargetNodeId == "worker-2" || l.SourceNodeId == "worker-2");
+        Assert.NotEqual("worker-2", vm.SelectedNodeId);
 
         AdvanceTo(SimulationEventType.TaskStarted);
         vm.SelectNode("worker-1");
@@ -64,7 +66,7 @@ public sealed class WorkspaceFlowTests
         Assert.Equal("A2", task.AcceptedAttemptId);
         Assert.Contains(vm.CurrentState.EventLog, e => e.Type == SimulationEventType.TaskRequeued);
         Assert.Contains(vm.CurrentState.EventLog, e =>
-            e.Type == SimulationEventType.TaskDispatched && e.TargetNodeId == "worker-2");
+            e.Type == SimulationEventType.TaskDispatched && e.TargetNodeId == "worker-3");
 
         void AdvanceTo(SimulationEventType type)
         {

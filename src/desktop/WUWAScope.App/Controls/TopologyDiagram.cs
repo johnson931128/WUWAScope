@@ -13,7 +13,7 @@ namespace WUWAScope.App.Controls;
 /// fixed client → coordinator → worker-row layout; other scenarios keep their
 /// engine position as the starting point and are spread apart when needed.
 /// </summary>
-public sealed class TopologyDiagram : Control
+public sealed partial class TopologyDiagram : Control
 {
     private const string TaskSchedulingScenarioId = "task-scheduling";
     private const double DragThresholdPx = 6.0;
@@ -105,6 +105,22 @@ public sealed class TopologyDiagram : Control
     public static readonly StyledProperty<string> ZoomLabelProperty =
         AvaloniaProperty.Register<TopologyDiagram, string>(nameof(ZoomLabel), "100%");
 
+    /// <summary>Worker numbers proposed by the current draft, in display order.</summary>
+    public static readonly StyledProperty<IReadOnlyList<int>?> DraftWorkerNumbersProperty =
+        AvaloniaProperty.Register<TopologyDiagram, IReadOnlyList<int>?>(nameof(DraftWorkerNumbers));
+
+    /// <summary>Worker numbers that belong to the run currently drawn on the canvas.</summary>
+    public static readonly StyledProperty<IReadOnlyList<int>?> AppliedWorkerNumbersProperty =
+        AvaloniaProperty.Register<TopologyDiagram, IReadOnlyList<int>?>(nameof(AppliedWorkerNumbers));
+
+    /// <summary>World-space centres chosen for workers, including pending draft additions.</summary>
+    public static readonly StyledProperty<IReadOnlyDictionary<int, Point>?> WorkerPositionsProperty =
+        AvaloniaProperty.Register<TopologyDiagram, IReadOnlyDictionary<int, Point>?>(nameof(WorkerPositions));
+
+    /// <summary>True while another worker may be added to the draft.</summary>
+    public static readonly StyledProperty<bool> CanAddWorkerProperty =
+        AvaloniaProperty.Register<TopologyDiagram, bool>(nameof(CanAddWorker));
+
     static TopologyDiagram()
     {
         AffectsRender<TopologyDiagram>(
@@ -113,13 +129,21 @@ public sealed class TopologyDiagram : Control
             ActiveNodeProperty,
             SelectedNodeIdProperty,
             SelectedModuleIdProperty,
-            HighlightedEventProperty);
+            HighlightedEventProperty,
+            DraftWorkerNumbersProperty,
+            AppliedWorkerNumbersProperty,
+            WorkerPositionsProperty,
+            CanAddWorkerProperty);
     }
 
     public TopologyDiagram()
     {
         ClipToBounds = true;
         Focusable = true;
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragOverEvent, OnDiagramDragOver);
+        AddHandler(DragDrop.DragLeaveEvent, OnDiagramDragLeave);
+        AddHandler(DragDrop.DropEvent, OnDiagramDrop);
     }
 
     public SimulationState? SimulationState
@@ -164,9 +188,45 @@ public sealed class TopologyDiagram : Control
         private set => SetValue(ZoomLabelProperty, value);
     }
 
+    public IReadOnlyList<int>? DraftWorkerNumbers
+    {
+        get => GetValue(DraftWorkerNumbersProperty);
+        set => SetValue(DraftWorkerNumbersProperty, value);
+    }
+
+    public IReadOnlyList<int>? AppliedWorkerNumbers
+    {
+        get => GetValue(AppliedWorkerNumbersProperty);
+        set => SetValue(AppliedWorkerNumbersProperty, value);
+    }
+
+    public IReadOnlyDictionary<int, Point>? WorkerPositions
+    {
+        get => GetValue(WorkerPositionsProperty);
+        set => SetValue(WorkerPositionsProperty, value);
+    }
+
+    public bool CanAddWorker
+    {
+        get => GetValue(CanAddWorkerProperty);
+        set => SetValue(CanAddWorkerProperty, value);
+    }
+
     public event Action<string?>? NodeSelected;
     public event Action<string>? NodeDoubleClicked;
     public event Action<string?>? ModuleSelected;
+
+    /// <summary>
+    /// A worker tile was dropped on the drawing. The returned number, when present, is the
+    /// worker that the host added so the diagram can keep it selected as a draft.
+    /// </summary>
+    public event Func<double, double, int?>? WorkerDropRequested;
+
+    /// <summary>A draft worker should be removed or the selected applied worker deferred.</summary>
+    public event Action<int>? WorkerRemoveRequested;
+
+    /// <summary>A worker was dragged to a new world-space centre.</summary>
+    public event Action<int, double, double>? WorkerMoveRequested;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -181,6 +241,9 @@ public sealed class TopologyDiagram : Control
                 _hoveredId = null;
                 _nodeDragOffsets.Clear();
                 _moduleDragOffsets.Clear();
+                _autoDraftPositions.Clear();
+                _selectedDraftNumber = null;
+                _dropPreviewCenter = null;
                 _layoutSignature = null;
                 FitToView();
             }
@@ -192,8 +255,24 @@ public sealed class TopologyDiagram : Control
             {
                 _lastActiveNodeId = nextId;
                 _hoveredId = null;
+                _selectedDraftNumber = null;
+                _dropPreviewCenter = null;
                 FitToView();
             }
+        }
+        else if (change.Property == DraftWorkerNumbersProperty)
+        {
+            PruneAutoDraftPositions();
+            // Keep a clicked tile's automatic placement visible without moving a drop under the pointer.
+            if (ActiveNode is null && SimulationState?.ScenarioId == TaskSchedulingScenarioId &&
+                _dropPreviewCenter is null)
+            {
+                FitToView();
+            }
+        }
+        else if (change.Property == CanAddWorkerProperty && !CanAddWorker)
+        {
+            _dropPreviewCenter = null;
         }
         else if (change.Property == BoundsProperty && Bounds.Width > 100 && Bounds.Height > 100)
         {
@@ -215,7 +294,11 @@ public sealed class TopologyDiagram : Control
     {
         _nodeDragOffsets.Clear();
         _moduleDragOffsets.Clear();
+        _autoDraftPositions.Clear();
+        _selectedDraftNumber = null;
+        _dropPreviewCenter = null;
         _hoveredId = null;
+        _layoutSignature = null;
         FitToView();
     }
 
@@ -296,6 +379,7 @@ public sealed class TopologyDiagram : Control
         {
             _nodeRects.Clear();
             _moduleRects.Clear();
+            _draftRects.Clear();
             _layoutSignature = null;
             return;
         }
@@ -303,7 +387,7 @@ public sealed class TopologyDiagram : Control
         var activeNode = ActiveNode;
         var signature = activeNode is not null
             ? $"modules|{state.ScenarioId}|{activeNode.Id}|{string.Join(",", activeNode.Modules.Select(m => m.Id).OrderBy(id => id, StringComparer.Ordinal))}"
-            : $"cluster|{state.ScenarioId}|{string.Join(",", state.Nodes.Select(n => n.Id).OrderBy(id => id, StringComparer.Ordinal))}";
+            : $"cluster|{state.ScenarioId}|{string.Join(",", state.Nodes.Select(n => n.Id).OrderBy(id => id, StringComparer.Ordinal))}{BuildDraftLayoutSignature(state)}";
 
         if (signature == _layoutSignature)
         {
@@ -316,11 +400,13 @@ public sealed class TopologyDiagram : Control
         {
             _moduleRects = BuildModuleLayout(activeNode.Modules);
             _nodeRects.Clear();
+            _draftRects.Clear();
         }
         else
         {
             _nodeRects = BuildClusterLayout(state);
             _moduleRects.Clear();
+            _draftRects = BuildDraftWorkerLayout(state);
         }
     }
 
@@ -354,8 +440,8 @@ public sealed class TopologyDiagram : Control
         layout[coordinator.Id] = new Rect(-88, -30, 176, 84);
 
         var workerPitch = workers.Count switch { 2 => 232, 3 => 174, 4 => 150, _ => 122 };
-        var workerWidth = workers.Count switch { <= 2 => 156, 3 => 138, 4 => 128, _ => 106 };
-        const double workerHeight = 80;
+        var workerWidth = GetTaskWorkerWidth(workers.Count);
+        const double workerHeight = DraftWorkerHeight;
         const double workerTop = 150;
 
         for (var i = 0; i < workers.Count; i++)
@@ -377,6 +463,12 @@ public sealed class TopologyDiagram : Control
 
         var fromId = GetTrailingNumber(node.Id);
         return fromId > 0 ? fromId : int.MaxValue;
+    }
+
+    private static int? GetWorkerNumberOrNull(NodeState node)
+    {
+        var number = GetWorkerNumber(node);
+        return number == int.MaxValue ? null : number;
     }
 
     private static int GetTrailingNumber(string value)
@@ -566,6 +658,8 @@ public sealed class TopologyDiagram : Control
             return default;
         }
 
+        rect = ApplyWorkerPosition(nodeId, rect);
+
         return _nodeDragOffsets.TryGetValue(nodeId, out var offset)
             ? Offset(rect, offset.X, offset.Y)
             : rect;
@@ -606,6 +700,11 @@ public sealed class TopologyDiagram : Control
                     rects.Add(GetNodeRect(node.Id));
                 }
             }
+
+            foreach (var number in _draftRects.Keys)
+            {
+                rects.Add(GetDraftWorkerRect(number));
+            }
         }
 
         if (rects.Count == 0)
@@ -637,6 +736,15 @@ public sealed class TopologyDiagram : Control
     private void RenderClusterView(DrawingContext ctx, SimulationState state)
     {
         var routes = new List<(LinkState Link, IReadOnlyList<Point> Route)>();
+        var pendingRemovals = state.ScenarioId == TaskSchedulingScenarioId
+            ? GetPendingRemovalWorkerNumbers()
+            : new HashSet<int>();
+        HashSet<string> removalNodeIds = pendingRemovals.Count == 0
+            ? new HashSet<string>(StringComparer.Ordinal)
+            : state.Nodes
+                .Where(n => n.Role == NodeRole.Worker && pendingRemovals.Contains(GetWorkerNumber(n)))
+                .Select(n => n.Id)
+                .ToHashSet(StringComparer.Ordinal);
 
         foreach (var link in state.Links)
         {
@@ -646,10 +754,20 @@ public sealed class TopologyDiagram : Control
                 continue;
             }
 
-            var tree = state.ScenarioId == TaskSchedulingScenarioId;
-            DrawRoute(ctx, route, !tree && link.IsHeartbeatChannel, link.IsActive, IsHighlightedLink(link), !tree);
+            if (removalNodeIds.Contains(link.SourceNodeId) || removalNodeIds.Contains(link.TargetNodeId))
+            {
+                DrawRouteWithPen(ctx, route, DraftRemovalLinkPen);
+            }
+            else
+            {
+                var tree = state.ScenarioId == TaskSchedulingScenarioId;
+                DrawRoute(ctx, route, !tree && link.IsHeartbeatChannel, link.IsActive, IsHighlightedLink(link), !tree);
+            }
+
             routes.Add((link, route));
         }
+
+        DrawDraftWorkerLinks(ctx, state);
 
         foreach (var node in state.Nodes)
         {
@@ -661,11 +779,16 @@ public sealed class TopologyDiagram : Control
             DrawNode(ctx, node, GetNodeRect(node.Id));
         }
 
+        DrawPendingRemovalMarkers(ctx, state);
+        DrawDraftWorkerBoxes(ctx);
+
         var renderTimeMs = VisualTimeMs > 0 ? VisualTimeMs : state.SimulatedTimeMs;
         foreach (var (link, route) in routes)
         {
             DrawPackets(ctx, state.InFlightMessages, link, route, renderTimeMs);
         }
+
+        DrawDropPreview(ctx);
     }
 
     private void RenderModuleView(DrawingContext ctx, NodeState activeNode)
@@ -717,7 +840,8 @@ public sealed class TopologyDiagram : Control
         var nameSize = node.Role == NodeRole.Coordinator ? 14.0 : 13.2;
         DrawLabel(ctx, rect, node.Name, GetNodeStatus(node), nameSize, GetNodeStatusBrush(node));
 
-        _hitTargets.Add(new HitTarget(node.Id, IsModule: false, rect));
+        var workerNumber = node.Role == NodeRole.Worker ? GetWorkerNumberOrNull(node) : null;
+        _hitTargets.Add(new HitTarget(node.Id, IsModule: false, rect, workerNumber));
     }
 
     private void DrawModule(DrawingContext ctx, ModuleState module, Rect rect)
@@ -1167,6 +1291,20 @@ public sealed class TopologyDiagram : Control
         var worldPos = ScreenToWorld(screenPos);
         var properties = e.GetCurrentPoint(this).Properties;
 
+        if (properties.IsRightButtonPressed)
+        {
+            var contextHit = HitTest(worldPos);
+            if (contextHit?.WorkerNumber is int contextWorker)
+            {
+                _selectedDraftNumber = contextHit.IsDraftWorker ? contextWorker : null;
+                ShowWorkerContextMenu(contextHit);
+                InvalidateVisual();
+                e.Handled = true;
+            }
+
+            return;
+        }
+
         if (properties.IsMiddleButtonPressed)
         {
             BeginPan(e, screenPos);
@@ -1268,8 +1406,30 @@ public sealed class TopologyDiagram : Control
 
         if (wasDrag)
         {
+            if (target.WorkerNumber is int workerNumber)
+            {
+                var center = target.IsDraftWorker
+                    ? GetDraftWorkerRect(workerNumber).Center
+                    : GetNodeRect(target.Id).Center;
+                _nodeDragOffsets.Remove(target.Id);
+                _selectedDraftNumber = target.IsDraftWorker ? workerNumber : null;
+                WorkerMoveRequested?.Invoke(workerNumber, center.X, center.Y);
+                InvalidateVisual();
+            }
+
             return;
         }
+
+        if (target.IsDraftWorker && target.WorkerNumber is int draftNumber)
+        {
+            _selectedDraftNumber = draftNumber;
+            _lastClickedId = null;
+            NodeSelected?.Invoke(null);
+            InvalidateVisual();
+            return;
+        }
+
+        _selectedDraftNumber = null;
 
         var now = DateTime.UtcNow;
         var isDoubleClick = _lastClickedId == target.Id && (now - _lastClickTime).TotalMilliseconds < 380;
@@ -1312,5 +1472,10 @@ public sealed class TopologyDiagram : Control
         return null;
     }
 
-    private sealed record HitTarget(string Id, bool IsModule, Rect Bounds);
+    private sealed record HitTarget(
+        string Id,
+        bool IsModule,
+        Rect Bounds,
+        int? WorkerNumber = null,
+        bool IsDraftWorker = false);
 }

@@ -11,7 +11,11 @@ public sealed record ScenarioConfig(
     int HeartbeatSuspectMs = 950,
     int HeartbeatTimeoutMs = 1500,
     int AttemptTimeoutMs = 2200,
-    bool AutoSubmitInitialJob = true);
+    bool AutoSubmitInitialJob = true,
+    // Optional explicit worker numbers in display order. When supplied they replace WorkerCount:
+    // each number N becomes id "worker-N" and name "Worker N", placed at the index it appears in
+    // this list. This keeps neighbouring workers unchanged when a middle worker is removed.
+    IReadOnlyList<int>? WorkerNumbers = null);
 
 public sealed record ScenarioDescriptor(
     string Id,

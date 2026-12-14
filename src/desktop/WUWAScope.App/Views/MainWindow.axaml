@@ -257,6 +257,11 @@
                                Foreground="{StaticResource MutedInkBrush}"
                                TextWrapping="Wrap" />
 
+                    <TextBlock Text="Drag Worker onto the canvas. Right-click to remove."
+                               FontSize="10.5"
+                               Foreground="{StaticResource MutedInkBrush}"
+                               TextWrapping="Wrap" />
+
                     <StackPanel Orientation="Horizontal"
                                 Spacing="4"
                                 IsVisible="{Binding HasPendingDesignChanges}">
@@ -413,7 +418,11 @@
                                           ActiveNode="{Binding ActiveNode}"
                                           SelectedNodeId="{Binding SelectedNodeId}"
                                           SelectedModuleId="{Binding SelectedModuleId}"
-                                          HighlightedEvent="{Binding SelectedEvent}" />
+                                          HighlightedEvent="{Binding SelectedEvent}"
+                                          DraftWorkerNumbers="{Binding DraftWorkerNumbers}"
+                                          AppliedWorkerNumbers="{Binding AppliedWorkerNumbers}"
+                                          WorkerPositions="{Binding WorkerPositions}"
+                                          CanAddWorker="{Binding CanAddWorker}" />
 
         <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="10,6">
           <Button Classes="ghost"

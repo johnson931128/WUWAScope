@@ -45,7 +45,7 @@ Scenario · SIMULATED          Playback · Clock                Panel toggles
 | Object | Identity and behavior |
 | --- | --- |
 | Client and coordinator | One of each. Required by this template. |
-| Worker | Numbered from 1 through 6. Add the next number or remove the last. At least one must remain. A second worker is needed for reassignment during a crash. |
+| Worker | Keep one to six workers. Drag a worker onto the canvas or add one automatically. Removing an individual worker leaves the IDs of its neighbors unchanged. A second worker is needed for reassignment during a crash. |
 | Link | Generated from client to coordinator and coordinator to each worker. Removing a worker removes its link in the next run. |
 | Draft | Proposed count only. The tree, canvas, story and fault controls always refer to the active run. Discard restores the applied count. |
 | Preset file | Versioned JSON with template, runtime and worker count. It does not capture positions, messages or current health. Opening a file changes only the draft. |

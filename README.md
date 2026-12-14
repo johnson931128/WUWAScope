@@ -40,7 +40,7 @@ dotnet run --project src/desktop/WUWAScope.App
 
 Open **Explorer → Templates** to search the 11 simulations. Choosing a different template starts a new run. In **Components**, search by name or group. Select an existing machine to open Story, or expand **Outline** to inspect its modules.
 
-In **Distributed Task Scheduling**, click the **Worker** tile or use **−** and **+** to choose one to six workers. The client and coordinator stay fixed. The canvas keeps showing the current run while you edit.
+In **Distributed Task Scheduling**, drag **Worker** onto the cluster diagram or click the tile for automatic placement. Select a worker and press **Delete**, or right-click it to remove it. Keep one to six workers. The client and coordinator stay fixed. Dashed boxes show proposed additions; pending removals still participate in the active run until you apply the draft.
 
 - **Apply & Reset** starts the new cluster paused at time zero. Each worker gets a link to the coordinator.
 - **Discard** returns to the current worker count. Switching scenarios also discards pending edits.

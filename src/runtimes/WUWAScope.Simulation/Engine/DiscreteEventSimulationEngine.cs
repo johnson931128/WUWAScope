@@ -12,6 +12,10 @@ public sealed class DiscreteEventSimulationEngine : ISimulationEngine
     private readonly ScenarioConfig _config;
     private readonly int _seed;
 
+    // Validated, defensively copied worker numbers in display order (index 0 = first worker).
+    // Copied once so later edits to the caller's list cannot change Reset behaviour.
+    private readonly int[] _workerNumbers;
+
     private Random _rng = null!;
     private PriorityQueue<ScheduledWork, (long TimeMs, long QueueSeq)> _queue = null!;
     private long _currentTimeMs;
@@ -53,6 +57,7 @@ public sealed class DiscreteEventSimulationEngine : ISimulationEngine
     {
         _config = config ?? new ScenarioConfig();
         _seed = seed;
+        _workerNumbers = ResolveWorkerNumbers(_config);
         InitializeInternalState();
     }
 
@@ -181,7 +186,6 @@ public sealed class DiscreteEventSimulationEngine : ISimulationEngine
         _client = new ClientEntity();
         _coordinator = new CoordinatorEntity();
 
-        var workerCount = Math.Max(1, _config.WorkerCount);
         var workerCoords = new (double X, double Y)[]
         {
             (3.1, -1.6),
@@ -189,10 +193,12 @@ public sealed class DiscreteEventSimulationEngine : ISimulationEngine
             (3.4, 3.3)
         };
 
-        for (var i = 0; i < workerCount; i++)
+        // List order sets initial slots and heartbeat offsets, not worker identity.
+        for (var i = 0; i < _workerNumbers.Length; i++)
         {
-            var id = $"worker-{i + 1}";
-            var name = $"Worker {i + 1}";
+            var number = _workerNumbers[i];
+            var id = $"worker-{number}";
+            var name = $"Worker {number}";
             (double X, double Y) coord = i < workerCoords.Length
                 ? workerCoords[i]
                 : (4.2 + (i - 2) * 0.6, 3.3 + (i - 2) * 1.4);
@@ -223,6 +229,22 @@ public sealed class DiscreteEventSimulationEngine : ISimulationEngine
         }
 
         RebuildSnapshot();
+    }
+
+    private static int[] ResolveWorkerNumbers(ScenarioConfig config)
+    {
+        if (config.WorkerNumbers is null)
+        {
+            return Enumerable.Range(1, Math.Max(1, config.WorkerCount)).ToArray();
+        }
+
+        var numbers = config.WorkerNumbers.ToArray();
+        if (numbers.Length == 0 || numbers.Any(n => n <= 0) || numbers.Distinct().Count() != numbers.Length)
+        {
+            throw new ArgumentException("Supply at least one worker, with unique positive numbers.", nameof(config));
+        }
+
+        return numbers;
     }
 
     private void EnqueueWork(long scheduledTimeMs, ScheduledWork work)
