@@ -131,6 +131,7 @@ public sealed partial class TopologyDiagram : Control
             SelectedModuleIdProperty,
             HighlightedEventProperty,
             DraftWorkerNumbersProperty,
+            DisconnectedWorkersProperty,
             AppliedWorkerNumbersProperty,
             WorkerPositionsProperty,
             CanAddWorkerProperty);
@@ -238,6 +239,8 @@ public sealed partial class TopologyDiagram : Control
             if (nextScenario is not null && nextScenario != _lastScenarioId)
             {
                 _lastScenarioId = nextScenario;
+                _openObjects.Clear();
+                _linkSource = null;
                 _hoveredId = null;
                 _nodeDragOffsets.Clear();
                 _moduleDragOffsets.Clear();
@@ -405,6 +408,7 @@ public sealed partial class TopologyDiagram : Control
         else
         {
             _nodeRects = BuildClusterLayout(state);
+            ExpandObjects(state);
             _moduleRects.Clear();
             _draftRects = BuildDraftWorkerLayout(state);
         }
@@ -754,7 +758,8 @@ public sealed partial class TopologyDiagram : Control
                 continue;
             }
 
-            if (removalNodeIds.Contains(link.SourceNodeId) || removalNodeIds.Contains(link.TargetNodeId))
+            if (removalNodeIds.Contains(link.SourceNodeId) || removalNodeIds.Contains(link.TargetNodeId)
+                || DisconnectedWorkers.Any(n => link.TargetNodeId == $"worker-{n}"))
             {
                 DrawRouteWithPen(ctx, route, DraftRemovalLinkPen);
             }
@@ -781,6 +786,7 @@ public sealed partial class TopologyDiagram : Control
 
         DrawPendingRemovalMarkers(ctx, state);
         DrawDraftWorkerBoxes(ctx);
+        DrawPorts(ctx);
 
         var renderTimeMs = VisualTimeMs > 0 ? VisualTimeMs : state.SimulatedTimeMs;
         foreach (var (link, route) in routes)
@@ -838,7 +844,7 @@ public sealed partial class TopologyDiagram : Control
         ctx.DrawRectangle(WhiteBrush, pen, rect, 3, 3);
 
         var nameSize = node.Role == NodeRole.Coordinator ? 14.0 : 13.2;
-        DrawLabel(ctx, rect, node.Name, GetNodeStatus(node), nameSize, GetNodeStatusBrush(node));
+        DrawObject(ctx, node, rect, nameSize);
 
         var workerNumber = node.Role == NodeRole.Worker ? GetWorkerNumberOrNull(node) : null;
         _hitTargets.Add(new HitTarget(node.Id, IsModule: false, rect, workerNumber));
@@ -1316,6 +1322,11 @@ public sealed partial class TopologyDiagram : Control
             return;
         }
 
+        if (BeginObjectGesture(e, worldPos))
+        {
+            e.Handled = true;
+            return;
+        }
         var hit = HitTest(worldPos);
         if (hit is not null)
         {
@@ -1336,6 +1347,12 @@ public sealed partial class TopologyDiagram : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
+        if (_linkSource is not null)
+        {
+            _linkEnd = ScreenToWorld(e.GetPosition(this));
+            InvalidateVisual();
+            return;
+        }
         var screenPos = e.GetPosition(this);
 
         if (_isPanning)
@@ -1383,6 +1400,11 @@ public sealed partial class TopologyDiagram : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+        if (_linkSource is { } source)
+        {
+            FinishLink(e, source);
+            return;
+        }
 
         if (_isPanning)
         {

@@ -224,7 +224,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public int AppliedWorkerCount => AppliedWorkerNumbers.Count;
     public int DraftWorkerCount => DraftWorkerNumbers.Count;
-    public bool HasPendingDesignChanges => !DraftWorkerNumbers.SequenceEqual(AppliedWorkerNumbers);
+    public bool HasPendingDesignChanges => DisconnectedWorkers.Count > 0 || !DraftWorkerNumbers.SequenceEqual(AppliedWorkerNumbers);
 
     public bool HasDesignMessage => !string.IsNullOrWhiteSpace(DesignMessage);
 
@@ -236,7 +236,9 @@ public partial class MainWindowViewModel : ViewModelBase
         ? $"Active: {AppliedWorkerCount}  ·  Draft: {DraftWorkerCount}"
         : "Linked automatically";
 
-    public string DesignHintText => DraftWorkerCount == 1
+    public string DesignHintText => DisconnectedWorkers.Count > 0
+        ? $"Connect Worker {DisconnectedWorkers[0]} to the coordinator before applying."
+        : DraftWorkerCount == 1
         ? "No spare worker if this one fails."
         : HasPendingDesignChanges ? "Applying starts a new run." : string.Empty;
 
@@ -669,7 +671,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     public void ApplyDesign()
     {
-        if (!CanEditDesign || !HasPendingDesignChanges) return;
+        if (!CanApplyDesign || !HasPendingDesignChanges) return;
         AppliedWorkerNumbers = DraftWorkerNumbers;
         SelectScenario(CurrentState.ScenarioId);
     }
@@ -687,6 +689,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         DraftWorkerNumbers = Enumerable.Range(1, design.WorkerCount).ToArray();
+        DisconnectedWorkers = [];
         NotifyDesignChanged();
         DesignMessage = HasPendingDesignChanges ? "Draft opened." : "Design matches this run.";
     }
@@ -1321,6 +1324,8 @@ public partial class MainWindowViewModel : ViewModelBase
     private void NotifyDesignChanged()
     {
         OnPropertyChanged(nameof(CanEditDesign));
+        OnPropertyChanged(nameof(CanApplyDesign));
+        OnPropertyChanged(nameof(DisconnectedWorkers));
         OnPropertyChanged(nameof(AppliedWorkerNumbers));
         OnPropertyChanged(nameof(DraftWorkerNumbers));
         OnPropertyChanged(nameof(DraftWorkerCount));

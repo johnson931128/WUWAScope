@@ -7,6 +7,18 @@ public partial class MainWindowViewModel
     public IReadOnlyList<int> AppliedWorkerNumbers { get; private set; }
     public IReadOnlyList<int> DraftWorkerNumbers { get; private set; }
     public IReadOnlyDictionary<int, Point> WorkerPositions { get; private set; } = new Dictionary<int, Point>();
+    public IReadOnlyList<int> DisconnectedWorkers { get; private set; } = [];
+    public bool CanApplyDesign => CanEditDesign && DisconnectedWorkers.Count == 0;
+
+    public void SetWorkerLink(int number, bool connected)
+    {
+        if (!CanEditDesign || !DraftWorkerNumbers.Contains(number)) return;
+        DisconnectedWorkers = connected
+            ? DisconnectedWorkers.Where(n => n != number).ToArray()
+            : DisconnectedWorkers.Append(number).Distinct().ToArray();
+        DesignMessage = string.Empty;
+        NotifyDesignChanged();
+    }
 
     public int? AddWorkerAt(double x, double y) => AppendWorker(new Point(x, y));
 
@@ -33,6 +45,7 @@ public partial class MainWindowViewModel
         }
 
         DraftWorkerNumbers = DraftWorkerNumbers.Where(n => n != number).ToArray();
+        DisconnectedWorkers = DisconnectedWorkers.Where(n => n != number).ToArray();
         PrunePositions();
         DesignMessage = string.Empty;
         NotifyDesignChanged();
@@ -55,6 +68,7 @@ public partial class MainWindowViewModel
     private void RestoreAppliedWorkers()
     {
         DraftWorkerNumbers = AppliedWorkerNumbers;
+        DisconnectedWorkers = [];
         DesignMessage = string.Empty;
         PrunePositions();
     }

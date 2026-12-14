@@ -277,6 +277,7 @@ public sealed partial class TopologyDiagram
         var coordinatorRect = GetNodeRect(coordinator.Id);
         foreach (var number in _draftRects.Keys.OrderBy(number => number))
         {
+            if (DisconnectedWorkers.Contains(number)) continue;
             var rect = GetDraftWorkerRect(number);
             if (rect.Width <= 0)
             {
@@ -454,9 +455,16 @@ public sealed partial class TopologyDiagram
         };
         remove.Click += (_, _) => WorkerRemoveRequested?.Invoke(number);
 
+        var disconnected = DisconnectedWorkers.Contains(number);
+        var link = new MenuItem
+        {
+            Header = disconnected ? "Connect to coordinator" : "Disconnect in draft",
+            IsEnabled = EffectiveDraftWorkerNumbers().Contains(number)
+        };
+        link.Click += (_, _) => WorkerLinkRequested?.Invoke(number, disconnected);
         var menu = new ContextMenu
         {
-            ItemsSource = new[] { remove }
+            ItemsSource = new[] { link, remove }
         };
         menu.Open(this);
     }
@@ -467,7 +475,7 @@ public sealed partial class TopologyDiagram
     /// </summary>
     public bool TryRemoveSelectedWorker()
     {
-        if (SimulationState?.ScenarioId != TaskSchedulingScenarioId)
+        if (SimulationState?.ScenarioId != TaskSchedulingScenarioId || ActiveNode is not null)
         {
             return false;
         }

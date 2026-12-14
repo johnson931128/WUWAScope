@@ -48,6 +48,15 @@ public partial class MainWindow : Window
         TopologyCanvas.WorkerDropRequested += (x, y) =>
             DataContext is MainWindowViewModel vm ? vm.AddWorkerAt(x, y) : null;
 
+        TopologyCanvas.WorkerLinkRequested += (number, connected) =>
+        {
+            if (DataContext is MainWindowViewModel vm) vm.SetWorkerLink(number, connected);
+        };
+        TopologyCanvas.PlacementError += message =>
+        {
+            if (DataContext is MainWindowViewModel vm) vm.DesignMessage = message;
+        };
+
         TopologyCanvas.WorkerRemoveRequested += workerNumber =>
         {
             if (DataContext is MainWindowViewModel vm)

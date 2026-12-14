@@ -267,6 +267,7 @@
                                 IsVisible="{Binding HasPendingDesignChanges}">
                       <Button Classes="pill-primary"
                               Content="Apply &amp; Reset"
+                              IsEnabled="{Binding CanApplyDesign}"
                               Padding="8,3"
                               FontSize="11"
                               Command="{Binding ApplyDesignCommand}"
@@ -420,6 +421,7 @@
                                           SelectedModuleId="{Binding SelectedModuleId}"
                                           HighlightedEvent="{Binding SelectedEvent}"
                                           DraftWorkerNumbers="{Binding DraftWorkerNumbers}"
+                                          DisconnectedWorkers="{Binding DisconnectedWorkers}"
                                           AppliedWorkerNumbers="{Binding AppliedWorkerNumbers}"
                                           WorkerPositions="{Binding WorkerPositions}"
                                           CanAddWorker="{Binding CanAddWorker}" />

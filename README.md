@@ -42,6 +42,8 @@ Open **Explorer → Templates** to search the 11 simulations. Choosing a differe
 
 In **Distributed Task Scheduling**, drag **Worker** onto the cluster diagram or click the tile for automatic placement. Select a worker and press **Delete**, or right-click it to remove it. Keep one to six workers. The client and coordinator stay fixed. Dashed boxes show proposed additions; pending removals still participate in the active run until you apply the draft.
 
+Use **+** inside a machine to expand its modules and see their current states alongside other machines. Right-click a worker to disconnect its draft link. Drag between its port and the coordinator to reconnect it. Removing a link does not remove the worker or stop the current run. All workers must be connected before applying.
+
 - **Apply & Reset** starts the new cluster paused at time zero. Each worker gets a link to the coordinator.
 - **Discard** returns to the current worker count. Switching scenarios also discards pending edits.
 - **Save** writes the proposed worker count to a JSON preset. **Open** loads it as a draft. Positions and run history stay out of the file.
