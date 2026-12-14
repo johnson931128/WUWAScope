@@ -56,7 +56,6 @@ public sealed partial class TopologyDiagram : Control
         dashStyle: new DashStyle([5, 4], 0),
         lineJoin: PenLineJoin.Miter,
         lineCap: PenLineCap.Round);
-    private static readonly IPen PacketOutlinePen = new Pen(InkBrush, 0.9);
 
     private readonly List<HitTarget> _hitTargets = [];
     private readonly Dictionary<string, Point> _nodeDragOffsets = [];
@@ -781,6 +780,7 @@ public sealed partial class TopologyDiagram : Control
 
     private void RenderClusterView(DrawingContext ctx, SimulationState state)
     {
+        _packetLabels.Clear();
         var routes = new List<(LinkState Link, IReadOnlyList<Point> Route)>();
         var pendingRemovals = state.ScenarioId == TaskSchedulingScenarioId
             ? GetPendingRemovalWorkerNumbers()
@@ -808,8 +808,9 @@ public sealed partial class TopologyDiagram : Control
             else
             {
                 var tree = state.ScenarioId == TaskSchedulingScenarioId;
-                DrawRoute(ctx, route, !tree && link.IsHeartbeatChannel, link.IsActive, IsHighlightedLink(link), !tree);
-                if (UseZooKeeperRoute(link.SourceNodeId, link.TargetNodeId))
+                var busy = state.InFlightMessages.Any(m => OnLink(m, link));
+                DrawRoute(ctx, route, !tree && link.IsHeartbeatChannel, link.IsActive, IsHighlightedLink(link), !tree && !busy);
+                if (UseZooKeeperRoute(link.SourceNodeId, link.TargetNodeId) && !busy)
                     DrawLinkCaption(ctx, link.Label, route);
             }
 
@@ -983,52 +984,6 @@ public sealed partial class TopologyDiagram : Control
         if (!directional) return;
         var arrowBrush = highlighted ? EventBrush : dashed ? HeartbeatBrush : InkBrush;
         DrawArrowHead(ctx, route[^1], route[^2], arrowBrush);
-    }
-
-    private void DrawPackets(
-        DrawingContext ctx,
-        IReadOnlyList<MessageState> messages,
-        LinkState link,
-        IReadOnlyList<Point> route,
-        double renderTimeMs)
-    {
-        foreach (var message in messages)
-        {
-            var forward = IsForwardMessage(message, link);
-            var matches = forward ||
-                          (message.SourceNodeId == link.TargetNodeId && message.TargetNodeId == link.SourceNodeId);
-            if (!matches)
-            {
-                continue;
-            }
-
-            var span = Math.Max(1.0, message.DeliverAtMs - message.SentAtMs);
-            var progress = Math.Clamp((renderTimeMs - message.SentAtMs) / span, 0.04, 0.96);
-            var travel = forward ? progress : 1.0 - progress;
-            var point = PointAlongRoute(route, travel);
-            var color = GetMessageColor(message);
-            var radius = message.IsDelayed ? 5.2 : 4.4;
-
-            ctx.DrawEllipse(new SolidColorBrush(color), PacketOutlinePen, point, radius, radius);
-        }
-    }
-
-    private static bool IsForwardMessage(MessageState message, LinkState link) =>
-        message.SourceNodeId == link.SourceNodeId && message.TargetNodeId == link.TargetNodeId;
-
-    private static Color GetMessageColor(MessageState message)
-    {
-        if (message.IsDelayed)
-        {
-            return WarningAmber;
-        }
-
-        return message.Kind switch
-        {
-            MessageKind.Heartbeat or MessageKind.AppendEntries => HeartbeatGray,
-            MessageKind.VoteDenied or MessageKind.TwoPcVoteNo or MessageKind.TwoPcAbort or MessageKind.TamperedBlock => FailureRed,
-            _ => SelectionBlue
-        };
     }
 
     private static Point PointAlongRoute(IReadOnlyList<Point> route, double progress)

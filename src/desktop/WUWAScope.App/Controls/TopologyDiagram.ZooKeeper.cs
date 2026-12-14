@@ -24,7 +24,7 @@ public sealed partial class TopologyDiagram
             for (var i = 0; i < row.Length; i++)
             {
                 var node = nodes.Single(n => n.Id == row[i]);
-                var height = 72 + (_openObjects.Contains(node.Id) ? node.Modules.Count * DetailRow + 6 : 0);
+                var height = 72 + (_openObjects.Contains(node.Id) ? DetailHeight(node) : 0);
                 var x = (i - (row.Length - 1) * .5) * 336;
                 layout[node.Id] = new Rect(x - 108, top, 216, height);
                 bottom = Math.Max(bottom, top + height);

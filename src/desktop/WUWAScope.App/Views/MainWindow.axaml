@@ -85,9 +85,9 @@
                         IsEnabled="{Binding CanRunLivePlayback}"
                         BorderThickness="0"
                         Background="Transparent"
-                        MinWidth="64"
+                        MinWidth="76"
                         FontSize="12"
-                        ToolTip.Tip="Visual playback speed (never alters event order)" />
+                        ToolTip.Tip="Playback speed. 0.25x is the default for demonstrations." />
             </StackPanel>
           </Border>
 
@@ -450,8 +450,13 @@
                   Content="← Cluster"
                   IsVisible="{Binding IsInNodeOrModuleView}"
                   Command="{Binding NavigateToClusterCommand}" />
-          <TextBlock Grid.Column="1" Text="{Binding BreadcrumbText}" TextTrimming="CharacterEllipsis"
-                     Foreground="{StaticResource MutedInkBrush}" VerticalAlignment="Center" Margin="6,0" FontSize="12" />
+          <DockPanel Grid.Column="1" VerticalAlignment="Center" Margin="6,0">
+            <TextBlock DockPanel.Dock="Left" Text="{Binding BreadcrumbText}" TextTrimming="CharacterEllipsis"
+                       Foreground="{StaticResource MutedInkBrush}" FontSize="12" />
+            <TextBlock Text="{Binding TrafficSummary}" TextTrimming="CharacterEllipsis" Margin="14,0,4,0"
+                       IsVisible="{Binding !IsInNodeOrModuleView}" FontSize="11" VerticalAlignment="Center"
+                       Foreground="{StaticResource MutedInkBrush}" ToolTip.Tip="{Binding TrafficSummary}" />
+          </DockPanel>
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2">
             <Button Classes="ghost" Content="−" Padding="7,2" Click="OnZoomOutClicked" AutomationProperties.Name="Zoom out" />
             <TextBlock Text="{Binding #TopologyCanvas.ZoomLabel}" FontSize="11" TextAlignment="Center"

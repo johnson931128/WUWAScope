@@ -149,7 +149,10 @@ public sealed class MainWindowViewModelTests
         Assert.True(vm.IsPlaying);
         Assert.True(vm.CanPause);
 
-        for (var i = 0; i < 120; i++)
+        var startTime = vm.VisualTimeMs;
+        vm.AdvancePlaybackFrame(0.1);
+        Assert.Equal(10.5, vm.VisualTimeMs - startTime, 5);
+        for (var i = 0; i < 480; i++)
         {
             vm.AdvancePlaybackFrame(0.05);
             if (vm.CurrentState.EventLog.Any(e => e.Type == SimulationEventType.ClientResponded))

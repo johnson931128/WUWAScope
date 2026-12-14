@@ -9,6 +9,7 @@ public sealed partial class TopologyDiagram
 {
     private readonly HashSet<string> _openObjects = [];
     private const double DetailRow = 20;
+    private static double DetailHeight(NodeState node) => (node.Modules.Count + 2) * DetailRow + 10;
     private HitTarget? _linkSource;
     private Point _linkEnd;
     private static readonly Pen Divider = new(Brushes.LightGray);
@@ -34,7 +35,7 @@ public sealed partial class TopologyDiagram
             var box = _nodeRects[n.Id];
             if (!_openObjects.Contains(n.Id)) return box;
             const double width = 216;
-            return new Rect(box.Center.X - width / 2, box.Top, width, box.Height + n.Modules.Count * DetailRow + 6);
+            return new Rect(box.Center.X - width / 2, box.Top, width, box.Height + DetailHeight(n));
         }).ToList();
         if (state.ScenarioId == TaskSchedulingScenarioId)
         {
@@ -62,7 +63,7 @@ public sealed partial class TopologyDiagram
     private void DrawObject(DrawingContext ctx, NodeState node, Rect box, double titleSize)
     {
         var open = _openObjects.Contains(node.Id);
-        var headerHeight = open ? box.Height - node.Modules.Count * DetailRow - 6 : box.Height;
+        var headerHeight = open ? box.Height - DetailHeight(node) : box.Height;
         var header = new Rect(box.X, box.Y, box.Width, headerHeight);
         var summary = GetNodeStatus(node);
         if (SimulationState is { ScenarioId: TaskSchedulingScenarioId } state)
@@ -89,10 +90,21 @@ public sealed partial class TopologyDiagram
         if (!open) return;
 
         ctx.DrawLine(Divider, header.BottomLeft, header.BottomRight);
+        var messages = SimulationState!.InFlightMessages;
+        var incoming = messages.Count(m => m.TargetNodeId == node.Id);
+        var outgoing = messages.Count(m => m.SourceNodeId == node.Id);
+        var health = CreateText($"Health: {FormatHealth(node.Health)}", 11, FontWeight.SemiBold,
+            GetNodeStatusBrush(node), box.Width - 20);
+        var traffic = CreateText($"In transit:   {incoming} in   ·   {outgoing} out", 11, FontWeight.Normal,
+            InkBrush, box.Width - 20);
+        ctx.DrawText(health, new Point(box.Left + 10, header.Bottom + 5));
+        ctx.DrawText(traffic, new Point(box.Left + 10, header.Bottom + 5 + DetailRow));
+        var moduleTop = header.Bottom + 2 * DetailRow + 4;
+        ctx.DrawLine(Divider, new Point(box.Left, moduleTop), new Point(box.Right, moduleTop));
         for (var i = 0; i < node.Modules.Count; i++)
         {
             var module = node.Modules[i];
-            var y = header.Bottom + i * DetailRow + 6;
+            var y = moduleTop + i * DetailRow + 6;
             var value = CreateText(FormatModuleStatus(module.Status), 10.5, FontWeight.SemiBold,
                 GetModuleStatusBrush(module.Status), 75);
             var label = CreateText(module.Name, 11, FontWeight.Normal, InkBrush, box.Width - value.Width - 30);

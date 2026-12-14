@@ -58,7 +58,9 @@ Try the failure below with two workers, then with one. Who can take over when th
 3. Resume playback. Look for the timeout, A1 being marked lost, T1 returning to the queue, and Worker 2 completing A2. Check that the client receives a reply.
 4. Compare the crash time with the timeout time. The coordinator learns about the failure only after the worker's regular “I'm alive” messages stop arriving.
 
-Click a node to inspect it, double-click to open its modules, and press **Esc** to go back. Scroll to zoom, drag empty space to pan, or drag a node to change its position. Use **Node Info** for state and **Packet Flow** for events. Playback speed changes how quickly you see the simulation, not its outcome.
+Click a node to inspect it, double-click to open its modules, and press **Esc** to go back. Scroll to zoom, drag empty space to pan, or drag a node to change its position. Use **Node Info** for state and **Packet Flow** for events. Simulation playback starts at **0.25x**. Speed changes how quickly you see the simulation, not its outcome.
+
+Moving dots show individual messages. Labels beside links show direction and payload or a count of similar messages travelling together. The cluster total counts messages in transit, not bytes. Expand a machine with **+** to see its health, incoming and outgoing counts, and module states.
 
 <details>
 <summary>Earlier interface: simulation demo and coordinator view</summary>

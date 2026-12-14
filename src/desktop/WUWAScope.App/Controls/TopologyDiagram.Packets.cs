@@ -1,0 +1,93 @@
+using Avalonia;
+using Avalonia.Media;
+using WUWAScope.App.ViewModels;
+using WUWAScope.Simulation.Models;
+
+namespace WUWAScope.App.Controls;
+
+public sealed partial class TopologyDiagram
+{
+    private readonly List<Rect> _packetLabels = [];
+    private static readonly IBrush ReplyBrush = new SolidColorBrush(Color.Parse("#08765F"));
+    private static readonly IBrush ReplicationBrush = new SolidColorBrush(Color.Parse("#7041B5"));
+    private static readonly Pen PacketBorder = new(WhiteBrush, 1);
+
+    private static bool OnLink(MessageState message, LinkState link) =>
+        (message.SourceNodeId == link.SourceNodeId && message.TargetNodeId == link.TargetNodeId) ||
+        (message.SourceNodeId == link.TargetNodeId && message.TargetNodeId == link.SourceNodeId);
+
+    private static IBrush PacketBrush(MessageState message) => message.IsDelayed ? WarningBrush : message.Kind switch
+    {
+        MessageKind.Heartbeat => MutedInkBrush,
+        MessageKind.TaskResult or MessageKind.ClientResponse or MessageKind.VoteGranted or
+            MessageKind.ZabAck or MessageKind.ChordReply or MessageKind.TwoPcVoteYes or MessageKind.TwoPcAck => ReplyBrush,
+        MessageKind.ZabProposal or MessageKind.ZabCommit or MessageKind.AppendEntries or
+            MessageKind.KafkaIsrSync or MessageKind.TwoPcCommit or MessageKind.SnapshotMarker => ReplicationBrush,
+        MessageKind.VoteDenied or MessageKind.TwoPcVoteNo or MessageKind.TwoPcAbort or MessageKind.TamperedBlock => FailureBrush,
+        _ => SelectionBrush
+    };
+
+    private void DrawPackets(DrawingContext ctx, IReadOnlyList<MessageState> messages,
+        LinkState link, IReadOnlyList<Point> route, double renderTimeMs)
+    {
+        if (messages.Count == 0) return;
+        var traffic = messages.Where(m => OnLink(m, link))
+            .GroupBy(m => (m.SourceNodeId, m.Kind, m.IsDelayed));
+        foreach (var group in traffic)
+        {
+            var first = group.First();
+            var forward = first.SourceNodeId == link.SourceNodeId;
+            var brush = PacketBrush(first);
+            var text = group.Count() > 1 ? $"{first.Kind.DisplayName()} ×{group.Count()}" : first.PillLabel;
+            if (string.IsNullOrWhiteSpace(text)) text = first.Kind.DisplayName();
+            if (first.IsDelayed && !text.Contains("delay", StringComparison.OrdinalIgnoreCase)) text += " · delayed";
+            DrawPacketLabel(ctx, route, text, brush, forward);
+            DrawArrowHead(ctx, forward ? route[^1] : route[0], forward ? route[^2] : route[1], brush);
+
+            // Only the caption is grouped. Each packet keeps its own simulated clock.
+            foreach (var message in group)
+            {
+                var duration = Math.Max(1, message.DeliverAtMs - message.SentAtMs);
+                var progress = Math.Clamp((renderTimeMs - message.SentAtMs) / duration, 0, 1);
+                var point = PointAlongRoute(route, forward ? progress : 1 - progress);
+                var tail = PointAlongRoute(route, forward ? progress - .09 : 1 - progress + .09);
+                var radius = message.Kind == MessageKind.Heartbeat ? 3.5 : 5;
+                ctx.DrawLine(new Pen(brush, 2), tail, point);
+                ctx.DrawEllipse(brush, PacketBorder, point, radius, radius);
+            }
+        }
+    }
+
+    private void DrawPacketLabel(DrawingContext ctx, IReadOnlyList<Point> route, string text, IBrush brush, bool forward)
+    {
+        // Anchor the text beside a segment so it stays readable while the marker moves.
+        var segments = Enumerable.Range(1, route.Count - 1)
+            .OrderByDescending(i => Distance(route[i - 1], route[i]));
+        foreach (var i in segments)
+        {
+            var a = route[i - 1];
+            var b = route[i];
+            var horizontal = a.Y == b.Y;
+            var arrow = horizontal ? ((b.X > a.X) == forward ? "→" : "←")
+                : ((b.Y > a.Y) == forward ? "↓" : "↑");
+            var label = CreateText($"{arrow}  {text}", 11, FontWeight.SemiBold, brush, 134);
+            var width = label.Width + 14;
+            var height = label.Height + 6;
+            var mid = (a + b) / 2;
+            foreach (var side in new[] { 1, -1 })
+            {
+                var center = horizontal
+                    ? new Point(mid.X, mid.Y - side * (height / 2 + 7))
+                    : new Point(mid.X + side * (width / 2 + 7), mid.Y);
+                var box = RectFromCenter(center, width, height);
+                var bounds = box.Inflate(2);
+                if (_hitTargets.Any(h => h.Bounds.Intersects(bounds)) || _packetLabels.Any(r => r.Intersects(bounds))) continue;
+                if (!new Rect(ScreenToWorld(default), ScreenToWorld(new Point(Bounds.Width, Bounds.Height))).Contains(bounds)) continue;
+                _packetLabels.Add(box);
+                ctx.DrawRectangle(WhiteBrush, new Pen(brush, 1), box, 4, 4);
+                ctx.DrawText(label, new Point(box.X + 7, box.Y + 3));
+                return;
+            }
+        }
+    }
+}

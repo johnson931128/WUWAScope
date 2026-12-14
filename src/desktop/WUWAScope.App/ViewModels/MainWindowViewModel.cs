@@ -114,7 +114,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private string _eventSearchText = string.Empty;
 
     [ObservableProperty]
-    private string _selectedSpeedLabel = "1.0x";
+    private string _selectedSpeedLabel = "0.25x";
 
     [ObservableProperty]
     private string _statusBannerText = string.Empty;
@@ -165,7 +165,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         Scenarios = ScenarioCatalog.All;
         _activeScenario = Scenarios.FirstOrDefault(s => s.Id == _currentState.ScenarioId) ?? Scenarios[0];
-        SpeedOptions = ["0.5x", "1.0x", "2.0x", "4.0x"];
+        SpeedOptions = ["0.1x", "0.25x", "0.5x", "1.0x", "2.0x", "4.0x"];
         EventCategoryOptions = ["All", "Protocol", "Jobs", "Network", "Heartbeats", "Faults"];
 
         InitializeSelectionForCurrentScenario();
@@ -253,6 +253,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public double SpeedMultiplier => SelectedSpeedLabel switch
     {
+        "0.1x" => 0.1,
+        "0.25x" => 0.25,
         "0.5x" => 0.5,
         "2.0x" => 2.0,
         "4.0x" => 4.0,
@@ -260,6 +262,20 @@ public partial class MainWindowViewModel : ViewModelBase
     };
 
     public string SimulatedTimeDisplay => $"{Math.Round(VisualTimeMs):0} ms";
+
+    public string TrafficSummary
+    {
+        get
+        {
+            var messages = CurrentState.InFlightMessages;
+            if (messages.Count == 0) return "No messages in transit";
+            var groups = messages.GroupBy(m => m.Kind).OrderByDescending(g => g.Count());
+            return $"{messages.Count} in transit   ·   " +
+                string.Join("   ·   ", groups.Select(g => $"{g.Key.DisplayName()} ×{g.Count()}"));
+        }
+    }
+
+    partial void OnCurrentStateChanged(SimulationState value) => OnPropertyChanged(nameof(TrafficSummary));
 
     public string HeartbeatToggleLabel => HideHeartbeats ? "♡ Heartbeats: Off" : "♥ Heartbeats: On";
 
