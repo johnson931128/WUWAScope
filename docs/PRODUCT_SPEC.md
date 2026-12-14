@@ -1,10 +1,27 @@
 # WUWAScope — Product specification
 
-**Product:** A visual platform for distributed systems experiments and verification.
+**Product:** One desktop application with two primary workflows: demonstrating distributed algorithms and operating distributed systems deployed in Docker.
 
 **Delivery status:** The desktop workspace runs [11 simulations](../README.md#simulation-catalog). Task Scheduling supports worker placement, links, timing, design files and a local Teaching Docker preview with recorded events and a single-acceptance check. General graph editing, native Docker systems and full experiment reports are planned. See [Architecture](ARCHITECTURE.md) for implementation boundaries.
 
 ## 1. Who uses it and why
+
+### Two entry points (target design)
+
+| | Algorithm Lab | Docker Lab |
+| --- | --- | --- |
+| Starting point | Choose an algorithm and an example. | Choose a deployable system and configure its nodes. |
+| Main question | What rule led to this decision? | What is each running node doing right now? |
+| Canvas | Show simulated state, local decisions and messages in simulated time. | Show the deployed nodes, their reported state, current work and observed communication. |
+| Controls | Play, pause, step, adjust speed and reset. | Deploy, send work, select a node for supported operations, inspect the result and clean up the run. |
+
+Both workflows should be accessible directly. Entering Docker Lab must not require starting a simulation. Teaching Docker and Native Docker are deployment choices within Docker Lab. Recording, verification and review support both workflows.
+
+For example, selecting a worker in the live diagram should show its container state alongside the coordinator's view of it. After a crash, the container can be stopped while the coordinator still considers the worker healthy. Show both observations and their times. Mark unavailable observations as unknown. The event log explains the transition.
+
+The current Docker preview opens from the Task Scheduling draft and reports coordinator events in a separate window. Direct entry and live per-node canvas controls are the next UI step.
+
+### Users
 
 A learner should be able to ask “What happens if this worker stops?”, try it, and explain the outcome from evidence. An instructor should be able to share a design and an experiment so others can repeat the steps. An engineer should be able to compare a teaching model with a real implementation and see where their assumptions differ.
 

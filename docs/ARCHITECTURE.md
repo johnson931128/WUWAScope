@@ -53,6 +53,8 @@ The editor accepts one to six workers. The v1 reader turns `workerCount` into se
 
 ## Proposed platform boundaries
 
+The desktop should offer two entry points. Algorithm Lab drives a simulation clock. Docker Lab starts directly from a deployable template and sends commands to a run controller. Both can reuse the diagram and inspector, but Docker Lab must derive node state from service and container observations. Keep container lifecycle, service readiness and a peer's view of health separate. A change of view must never send a command to the running system.
+
 These are responsibilities, not a list of existing projects. Introduce them as the first experiment needs them.
 
 ```text

@@ -4,15 +4,18 @@
 
 # WUWAScope
 
-**A visual platform for distributed systems experiments and verification**
+**Explore distributed algorithms and operate distributed systems in Docker**
 
 [Run locally](#run-locally) · [Try a failure](#try-a-failure) · [Scenarios](#simulation-catalog) · [Roadmap](#roadmap) · [Product spec](docs/PRODUCT_SPEC.md)
 
 </div>
 
-What happens to a task when its worker crashes? In WUWAScope, you can stop the worker, watch the coordinator wait for missing heartbeats, and check which attempt finally reaches the client.
+WUWAScope has two goals for one desktop app:
 
-The goal is to **design a system, deploy it, observe it, introduce a fault, check the outcome, and replay the evidence** in one desktop workspace.
+1. **Algorithm Lab** — Run a simulated algorithm, slow it down and step through decisions, messages and changes inside each node.
+2. **Docker Lab** — Deploy a distributed system, send it work and operate its nodes from the desktop. The Task Scheduling preview shows live coordinator observations in a separate window. A live diagram for inspecting and controlling each node is planned.
+
+For example, in Algorithm Lab you can pause just before a worker timeout. In Docker Lab you can stop a real worker container and see when the coordinator notices. Teaching services and native software are two kinds of Docker deployments.
 
 | Runtime | What runs | Availability |
 | --- | --- | --- |
