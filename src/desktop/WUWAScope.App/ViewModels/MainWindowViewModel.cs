@@ -5,7 +5,6 @@ using CommunityToolkit.Mvvm.Input;
 using WUWAScope.Simulation.Contracts;
 using WUWAScope.Simulation.Engine;
 using WUWAScope.Simulation.Models;
-using WUWAScope.Simulation.Stubs;
 
 namespace WUWAScope.App.ViewModels;
 
@@ -398,7 +397,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         StatusBannerText = IsPrototypeStub
-            ? "Phase 0 Prototype Shell — Sample snapshot data is shown."
+            ? "Prototype — showing a fixed sample snapshot."
             : CurrentState.ScenarioId switch
             {
                 "logical-clocks" => "Press Play (Space) or Step (N) to replay Lamport & Vector Clocks.",

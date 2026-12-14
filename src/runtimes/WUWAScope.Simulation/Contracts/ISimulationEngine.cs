@@ -34,17 +34,17 @@ public sealed record DelayNextMessageAction(int ExtraDelayMs = 600) : UserAction
 
 public sealed record DropNextMessageAction : UserAction;
 
-// Phase 2: Logical Clocks actions
+// Logical Clocks actions
 public sealed record TriggerLocalEventAction(string ProcessId) : UserAction;
 
 public sealed record SendPeerMessageAction(string SourceId, string TargetId) : UserAction;
 
-// Phase 2: Global Snapshot (Chandy-Lamport) actions
+// Global Snapshot (Chandy-Lamport) actions
 public sealed record InitiateSnapshotAction(string InitiatorId) : UserAction;
 
 public sealed record SendTransferAction(string SourceId, string TargetId, int Amount = 50) : UserAction;
 
-// Phase 2: Raft Leader Election actions
+// Raft Leader Election actions
 public sealed record TriggerElectionTimeoutAction(string NodeId) : UserAction;
 
 // Chapter 03: ZooKeeper Coordination actions
@@ -99,7 +99,7 @@ public sealed record StepResult(
     string? Note = null);
 
 /// <summary>
-/// Core contract implemented by both the Phase 0 prototype stub and the Phase 1 deterministic discrete-event engine.
+/// Simulation-only contract for scenario engines and the fixed test snapshot.
 /// Completely independent of Avalonia, UI threads, and wall-clock time.
 /// </summary>
 public interface ISimulationEngine

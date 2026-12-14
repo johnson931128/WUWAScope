@@ -1,7 +1,9 @@
 <Solution>
-  <Folder Name="/src/">
-    <Project Path="src/WUWAScope.App/WUWAScope.App.csproj" />
-    <Project Path="src/WUWAScope.Simulation/WUWAScope.Simulation.csproj" />
+  <Folder Name="/src/desktop/">
+    <Project Path="src/desktop/WUWAScope.App/WUWAScope.App.csproj" />
+  </Folder>
+  <Folder Name="/src/runtimes/">
+    <Project Path="src/runtimes/WUWAScope.Simulation/WUWAScope.Simulation.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/WUWAScope.App.Tests/WUWAScope.App.Tests.csproj" />

@@ -19,8 +19,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\WUWAScope.App\WUWAScope.App.csproj" />
-    <ProjectReference Include="..\..\src\WUWAScope.Simulation\WUWAScope.Simulation.csproj" />
+    <ProjectReference Include="..\..\src\desktop\WUWAScope.App\WUWAScope.App.csproj" />
+    <ProjectReference Include="..\..\src\runtimes\WUWAScope.Simulation\WUWAScope.Simulation.csproj" />
   </ItemGroup>
 
 </Project>

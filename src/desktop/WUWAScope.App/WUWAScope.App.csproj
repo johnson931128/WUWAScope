@@ -18,6 +18,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\WUWAScope.Simulation\WUWAScope.Simulation.csproj" />
+    <ProjectReference Include="..\..\runtimes\WUWAScope.Simulation\WUWAScope.Simulation.csproj" />
   </ItemGroup>
 </Project>

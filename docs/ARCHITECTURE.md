@@ -16,8 +16,8 @@ ISimulationEngine → selected scenario engine
 
 | Path | Responsibility |
 | --- | --- |
-| `src/WUWAScope.App/` | Avalonia startup, commands, presentation and drawing |
-| `src/WUWAScope.Simulation/` | Pure C# models, scenario catalog, factory and engines |
+| `src/desktop/WUWAScope.App/` | Avalonia startup, commands, presentation and drawing |
+| `src/runtimes/WUWAScope.Simulation/` | Pure C# models, scenario catalog, factory and engines |
 | `tests/WUWAScope.App.Tests/` | ViewModel actions, navigation, filters and playback |
 | `tests/WUWAScope.Simulation.Tests/` | Event traces, failure handling and scenario rules |
 

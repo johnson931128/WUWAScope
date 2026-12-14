@@ -18,15 +18,16 @@ Keep those distinctions visible in documentation, UI labels and progress reports
 
 ## Where to work
 
-Production paths below are relative to `src/`. Test paths start at the repository root.
+Simulation paths below start at `src/runtimes/WUWAScope.Simulation/`.
+Desktop paths start at `src/desktop/WUWAScope.App/`. Test paths start at the repository root.
 
 | Task | Start here |
 | --- | --- |
-| Change a simulation rule | `WUWAScope.Simulation/Engine/` contains one engine per scenario. `DiscreteEventSimulationEngine.cs` runs Task Scheduling. |
-| Change actions or state | `WUWAScope.Simulation/Contracts/ISimulationEngine.cs` defines the interface, actions and configuration. Shared records and enums live in `Models/` in the same project. |
-| Add or rename a scenario | Match the ID in `Engine/ScenarioFactory.cs` and `ScenarioCatalog.All` in `Stubs/PrototypeStubEngine.cs` in the simulation project. The app uses this catalog even though the prototype engine is separate. Check the scenario picker, actions, inspector and launch flags. |
-| Trace startup and playback | `WUWAScope.App/App.axaml.cs` starts Task Scheduling and reads launch flags. `Views/MainWindow.axaml.cs` passes frame time and input to `ViewModels/MainWindowViewModel.cs`. |
-| Change the workspace | In `WUWAScope.App/`, edit `Views/MainWindow.axaml` for layout and `Controls/IsometricTopologyCanvas.cs` for drawing and pointer interaction. Keep state mapping in the ViewModel. |
+| Change a simulation rule | `Engine/` contains one engine per scenario. `DiscreteEventSimulationEngine.cs` runs Task Scheduling. |
+| Change actions or state | `Contracts/ISimulationEngine.cs` defines the interface, actions and configuration. Shared records and enums live in `Models/`. |
+| Add or rename a scenario | Match the ID in `Engine/ScenarioFactory.cs` and `Engine/ScenarioCatalog.cs`. Check the scenario picker, actions, inspector and launch flags. |
+| Trace startup and playback | `App.axaml.cs` starts Task Scheduling and reads launch flags. `Views/MainWindow.axaml.cs` passes frame time and input to `ViewModels/MainWindowViewModel.cs`. |
+| Change the workspace | Edit `Views/MainWindow.axaml` for layout and `Controls/IsometricTopologyCanvas.cs` for drawing and pointer interaction. Keep state mapping in the ViewModel. |
 | Verify behavior | `tests/WUWAScope.Simulation.Tests/` covers engines. `tests/WUWAScope.App.Tests/` covers ViewModel interactions. Both use xUnit. |
 
 ## Platform design rules
@@ -59,7 +60,7 @@ Run from the repository root with the .NET 10 SDK:
 ```sh
 dotnet build WUWAScope.slnx
 dotnet test WUWAScope.slnx
-dotnet run --project src/WUWAScope.App
+dotnet run --project src/desktop/WUWAScope.App
 ```
 
 1. Add or update tests for changed behavior. Cover event order, reset/replay, timeouts, retries, late results and recovery for engine changes; cover navigation, playback, event selection and fault controls for UI changes.

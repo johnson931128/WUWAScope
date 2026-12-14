@@ -6,7 +6,7 @@
         xmlns:conv="using:WUWAScope.App.Converters"
         x:Class="WUWAScope.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Title="WUWAScope — Distributed Systems Simulation Lab"
+        Title="WUWAScope — Distributed Systems Experimentation and Verification Platform"
         Width="1300"
         Height="820"
         MinWidth="960"

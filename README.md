@@ -33,7 +33,7 @@ Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Fr
 ```sh
 dotnet build WUWAScope.slnx
 dotnet test WUWAScope.slnx
-dotnet run --project src/WUWAScope.App
+dotnet run --project src/desktop/WUWAScope.App
 ```
 
 ## Try a failure
@@ -73,8 +73,8 @@ These are simplified models. For example, the Kafka scenario does not start a Ka
 Use an ID from the table to launch a scenario, or open a node directly:
 
 ```sh
-dotnet run --project src/WUWAScope.App -- --scenario raft-leader-election --autoplay
-dotnet run --project src/WUWAScope.App -- --open-node coordinator --tab info
+dotnet run --project src/desktop/WUWAScope.App -- --scenario raft-leader-election --autoplay
+dotnet run --project src/desktop/WUWAScope.App -- --open-node coordinator --tab info
 ```
 
 ## Roadmap
