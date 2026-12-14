@@ -12,12 +12,14 @@ MainWindowViewModel
 ISimulationEngine → selected scenario engine
 ```
 
-`WUWAScope.slnx` builds two production projects and two xUnit projects:
+`WUWAScope.slnx` builds four production projects and two xUnit projects:
 
 | Path | Responsibility |
 | --- | --- |
 | `src/desktop/WUWAScope.App/` | Avalonia startup, commands, presentation and drawing |
 | `src/runtimes/WUWAScope.Simulation/` | Pure C# models, scenario catalog, factory and engines |
+| `src/runtimes/WUWAScope.Docker/` | Local Compose project, service commands, coordinator observations and recording checks |
+| `systems/task-scheduling/` | One .NET image with separate client, coordinator and worker processes |
 | `tests/WUWAScope.App.Tests/` | ViewModel actions, navigation, filters and playback |
 | `tests/WUWAScope.Simulation.Tests/` | Event traces, failure handling and scenario rules |
 
@@ -42,6 +44,12 @@ ISimulationEngine → selected scenario engine
 ```
 
 The editor accepts one to six workers. The v1 reader turns `workerCount` into sequential connected workers. Validate the file before replacing the draft. A disconnected worker can be saved but blocks execution. Apply passes ordered `WorkerNumbers` and `TaskExecutionDurationMs` to the engine. The engine copies the numbers so later edits cannot change a reset run.
+
+### Live Task Scheduling preview
+
+`TeachingWindow` takes a copy of the validated worker IDs and duration. `TeachingRun` builds one image per run and publishes only the client on a random loopback port. The client forwards submissions and acknowledges accepted results. Workers send heartbeats every 350 ms and report starts. The coordinator checks for expired workers every 250 ms using a monotonic clock. Timed work uses the configured duration without simulation jitter. The late-reply experiment holds A1 at its worker while the coordinator retries after three seconds.
+
+`RunJournal` merges the coordinator's latest 300 events by sequence and records desktop actions separately. A missing sequence or failed observation makes positive checks inconclusive. It saves JSON under the local application data directory. Review reads the file without starting services. Abrupt desktop termination can leave a project behind; the generated Compose file is under `WUWAScope/runs/<run-id>/compose.json`.
 
 ## Proposed platform boundaries
 

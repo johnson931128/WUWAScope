@@ -310,6 +310,9 @@
                               ToolTip.Tip="Open a saved design into the draft without resetting the run" />
                     </Grid>
 
+                    <Button Content="Teaching Docker…" Click="OpenTeachingRun"
+                            Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                            ToolTip.Tip="Review the draft, deploy locally or open a recording" />
                     <TextBlock Text="{Binding DesignMessage}"
                                IsVisible="{Binding HasDesignMessage}"
                                FontSize="10.5"

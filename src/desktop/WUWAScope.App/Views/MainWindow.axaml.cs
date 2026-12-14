@@ -17,6 +17,13 @@ public partial class MainWindow : Window
     private MainWindowViewModel? _attachedViewModel;
     private string? _lastScenarioId;
 
+    private async void OpenTeachingRun(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel { CanEditDesign: true } vm) return;
+        vm.PauseSimulation();
+        await new TeachingWindow(vm.DraftWorkerNumbers, vm.DraftDurationMs, vm.CanApplyDesign).ShowDialog(this);
+    }
+
     public MainWindow()
     {
         InitializeComponent();

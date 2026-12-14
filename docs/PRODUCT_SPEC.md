@@ -2,7 +2,7 @@
 
 **Product:** A visual platform for distributed systems experiments and verification.
 
-**Delivery status:** The desktop workspace runs [11 simulations](../README.md#simulation-catalog). The Task Scheduling editor supports worker placement, links, timing and design files. General graph editing, Docker runtimes, recorded traces and automated experiment reports are planned. See [Architecture](ARCHITECTURE.md) for implementation boundaries.
+**Delivery status:** The desktop workspace runs [11 simulations](../README.md#simulation-catalog). Task Scheduling supports worker placement, links, timing, design files and a local Teaching Docker preview with recorded events and a single-acceptance check. General graph editing, native Docker systems and full experiment reports are planned. See [Architecture](ARCHITECTURE.md) for implementation boundaries.
 
 ## 1. Who uses it and why
 
@@ -79,7 +79,7 @@ Use readable labels, keyboard focus, icons alongside color, scalable graphics an
 
 ## 4. Runtime behavior
 
-| Capability | Simulation (available) | Teaching Docker (planned) | Native Docker (planned) |
+| Capability | Simulation (available) | Teaching Docker (Task Scheduling preview) | Native Docker (planned) |
 | --- | --- | --- | --- |
 | Execution | In-process C# model | Instrumented services that exchange real messages | Existing software such as Kafka or etcd |
 | Time | Simulated clock | Wall time | Wall time |

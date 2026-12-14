@@ -1,0 +1,38 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="WUWAScope.App.Views.TeachingWindow"
+        Title="Task Scheduling · Teaching Docker" Width="790" Height="600"
+        MinWidth="680" MinHeight="480" WindowStartupLocation="CenterOwner" Background="White">
+  <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto" Margin="22" RowSpacing="12">
+    <DockPanel>
+      <Button DockPanel.Dock="Right" Content="Open recording…" x:Name="Review" Click="OpenRecording"/>
+      <StackPanel Spacing="4">
+        <TextBlock Text="Task Scheduling  /  Teaching Docker" FontSize="19" FontWeight="SemiBold"/>
+        <TextBlock x:Name="Identity" FontSize="12" Foreground="#475569"/>
+      </StackPanel>
+    </DockPanel>
+    <TextBlock Grid.Row="1" x:Name="Design" TextWrapping="Wrap"/>
+    <WrapPanel Grid.Row="2" x:Name="Actions">
+      <Button x:Name="Deploy" Content="Deploy locally" Click="Start" Margin="0,0,6,4"/>
+      <Button x:Name="Submit" Content="Submit job" Click="Send" Margin="0,0,6,4"/>
+      <Button x:Name="Crash" Content="Submit &amp; crash worker" Click="Send" Margin="0,0,6,4"
+              ToolTip.Tip="Kill the assigned container after the worker reports starting T1."/>
+      <Button x:Name="Recover" Content="Restart worker" Click="Restart" Margin="0,0,6,4"/>
+      <Button x:Name="Delay" Content="Late reply" Click="Send" Margin="0,0,6,4"
+              ToolTip.Tip="Hold the first worker's result until a retry is accepted."/>
+    </WrapPanel>
+    <Border Grid.Row="3" BorderBrush="#CBD5E1" BorderThickness="1" Padding="12">
+      <TextBlock x:Name="State" TextWrapping="Wrap" FontWeight="SemiBold"/>
+    </Border>
+    <TextBlock Grid.Row="4" x:Name="Notice" TextWrapping="Wrap" Foreground="#80470C" MaxLines="4"/>
+    <ScrollViewer Grid.Row="5" VerticalScrollBarVisibility="Auto">
+      <SelectableTextBlock x:Name="History" FontSize="13" LineHeight="21" TextWrapping="Wrap"/>
+    </ScrollViewer>
+    <DockPanel Grid.Row="6">
+      <Button DockPanel.Dock="Right" x:Name="Clean" Content="Stop &amp; clean up" Click="StopRun"/>
+      <Button DockPanel.Dock="Right" x:Name="Leave" Content="Leave resources" IsVisible="False"
+              Margin="0,0,6,0" Click="LeaveRun"/>
+      <TextBlock x:Name="Foot" Text="Closing stops this run. Recordings stay on this computer."
+                 VerticalAlignment="Center" FontSize="12" TextWrapping="Wrap"/>
+    </DockPanel>
+  </Grid>
+</Window>

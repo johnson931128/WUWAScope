@@ -17,10 +17,10 @@ The goal is to **design a system, deploy it, observe it, introduce a fault, chec
 | Runtime | What runs | Availability |
 | --- | --- | --- |
 | Simulation | 11 local C# teaching models with a simulated clock | **Available now** |
-| Teaching Docker | Separate programs built for learning, starting with a client, coordinator and workers | Planned |
+| Teaching Docker | Separate client, coordinator and worker containers | Task Scheduling preview |
 | Native Docker | Existing software, such as Apache Kafka or etcd, using its own management interfaces | Planned |
 
-Today you can configure a simulated worker pool, rearrange nodes and inspect the results yourself. Free-form connections, container deployment and automatic reports are planned. **Docker is not required to run the app.**
+Configure a worker pool, rearrange nodes and run the design in simulation or on a local Docker engine. **Docker is optional for simulations.**
 
 The center shows the client above the coordinator and a row of workers below. Select a box for details in Story. **Fit** frames the diagram and **Arrange** restores the default positions.
 
@@ -98,11 +98,22 @@ dotnet run --project src/desktop/WUWAScope.App -- --scenario raft-leader-electio
 dotnet run --project src/desktop/WUWAScope.App -- --open-node coordinator --tab info
 ```
 
+## Try a real worker failure
+
+1. Start Docker Desktop with Linux containers. In **Distributed Task Scheduling**, keep at least two connected workers. Choose **Teaching Docker…** under the draft. The simulation pauses.
+2. Select **Deploy locally**. The first build downloads .NET images. Each run gets a private network and a client port reachable only on this computer. Wait for all workers to register.
+3. **Submit job** sends one timed task. Watch for the coordinator to accept A1 and the client to receive a reply.
+4. **Submit & crash worker** submits another task and kills the container that reports starting it. The coordinator waits three seconds for missing heartbeats before reassigning work. If the task finishes too soon, increase **Task (ms)** to 1500 before deploying a new run.
+5. After the reply, **Restart worker** and wait for registration. **Late reply** runs a separate job that holds A1 until another worker's result is accepted.
+6. **Stop & clean up** removes this run’s services, network and image. Closing the live window also requests cleanup. **Open recording…** reads saved evidence without contacting Docker. On Windows, recordings are under `%LOCALAPPDATA%\WUWAScope\recordings`.
+
+Each check counts coordinator acceptances for one task from submission through client acknowledgment. The desktop keeps its own actions separate from the coordinator's event sequence. The recording is a read-only history, not a packet animation or proof of correctness.
+
 ## Roadmap
 
 1. **Extend the editor:** Support more templates, multiple clusters and links between compatible systems.
-2. **First Docker experiment:** Deploy that design locally, submit a job, crash its worker and watch another worker finish it. Stop and clean up the lab from the desktop.
-3. **Verification and replay:** Link each check to recorded evidence. Report missing evidence explicitly. Review a saved run without starting containers again.
+2. **Docker recovery:** Find and manage runs left behind after a desktop crash.
+3. **Verification and replay:** Extend the single-acceptance check with more rules and a navigable timeline.
 4. **More systems and views:** Add a teaching Raft cluster and native systems such as Kafka. Compare elections, partitions and message sequences using views suited to each system.
 
 ## Project guides

@@ -19,5 +19,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\runtimes\WUWAScope.Simulation\WUWAScope.Simulation.csproj" />
+    <ProjectReference Include="..\..\runtimes\WUWAScope.Docker\WUWAScope.Docker.csproj" />
   </ItemGroup>
 </Project>

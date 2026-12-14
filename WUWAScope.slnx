@@ -3,7 +3,11 @@
     <Project Path="src/desktop/WUWAScope.App/WUWAScope.App.csproj" />
   </Folder>
   <Folder Name="/src/runtimes/">
+    <Project Path="src/runtimes/WUWAScope.Docker/WUWAScope.Docker.csproj" />
     <Project Path="src/runtimes/WUWAScope.Simulation/WUWAScope.Simulation.csproj" />
+  </Folder>
+  <Folder Name="/systems/">
+    <Project Path="systems/task-scheduling/TeachingServices.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/WUWAScope.App.Tests/WUWAScope.App.Tests.csproj" />
