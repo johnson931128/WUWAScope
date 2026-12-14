@@ -40,6 +40,8 @@ public sealed partial class TopologyDiagram
             var brush = PacketBrush(first);
             var text = group.Count() > 1 ? $"{first.Kind.DisplayName()} ×{group.Count()}" : first.PillLabel;
             if (string.IsNullOrWhiteSpace(text)) text = first.Kind.DisplayName();
+            if (first.Kind == MessageKind.ChordLookup && link.Id.StartsWith("finger-", StringComparison.Ordinal))
+                text = $"Finger · {text}";
             if (first.IsDelayed && !text.Contains("delay", StringComparison.OrdinalIgnoreCase)) text += " · delayed";
             DrawPacketLabel(ctx, route, text, brush, forward);
             DrawArrowHead(ctx, forward ? route[^1] : route[0], forward ? route[^2] : route[1], brush);
@@ -61,13 +63,14 @@ public sealed partial class TopologyDiagram
     private void DrawPacketLabel(DrawingContext ctx, IReadOnlyList<Point> route, string text, IBrush brush, bool forward)
     {
         // Anchor the text beside a segment so it stays readable while the marker moves.
+        var arc = SimulationState?.ScenarioId == ChordScenarioId && route.Count > 2;
         var segments = Enumerable.Range(1, route.Count - 1)
-            .OrderByDescending(i => Distance(route[i - 1], route[i]));
+            .OrderByDescending(i => arc ? -Math.Abs(i - route.Count / 2) : Distance(route[i - 1], route[i]));
         foreach (var i in segments)
         {
             var a = route[i - 1];
             var b = route[i];
-            var horizontal = a.Y == b.Y;
+            var horizontal = Math.Abs(b.X - a.X) >= Math.Abs(b.Y - a.Y);
             var arrow = horizontal ? ((b.X > a.X) == forward ? "→" : "←")
                 : ((b.Y > a.Y) == forward ? "↓" : "↑");
             var label = CreateText($"{arrow}  {text}", 11, FontWeight.SemiBold, brush, 134);
@@ -79,6 +82,13 @@ public sealed partial class TopologyDiagram
                 var center = horizontal
                     ? new Point(mid.X, mid.Y - side * (height / 2 + 7))
                     : new Point(mid.X + side * (width / 2 + 7), mid.Y);
+                if (arc)
+                {
+                    // Place labels toward the centre first, clear of the curved packet path.
+                    var radial = mid / Distance(default, mid);
+                    var clearance = (Math.Abs(radial.X) * width + Math.Abs(radial.Y) * height) / 2 + 12;
+                    center = mid - radial * (side * clearance);
+                }
                 var box = RectFromCenter(center, width, height);
                 var bounds = box.Inflate(2);
                 if (_hitTargets.Any(h => h.Bounds.Intersects(bounds)) || _packetLabels.Any(r => r.Intersects(bounds))) continue;

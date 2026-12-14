@@ -28,7 +28,7 @@ public sealed partial class TopologyDiagram
 
     private void ExpandObjects(SimulationState state)
     {
-        if (_openObjects.Count == 0 || state.ScenarioId == ZooKeeperScenarioId) return;
+        if (_openObjects.Count == 0 || state.ScenarioId is ZooKeeperScenarioId or ChordScenarioId) return;
         var nodes = state.Nodes;
         var boxes = nodes.Select(n =>
         {

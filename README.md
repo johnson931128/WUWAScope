@@ -62,6 +62,8 @@ Click a node to inspect it, double-click to open its modules, and press **Esc** 
 
 Moving dots show individual messages. Labels beside links show direction and payload or a count of similar messages travelling together. The cluster total counts messages in transit, not bytes. Expand a machine with **+** to see its health, incoming and outgoing counts, and module states.
 
+In **P2P Chord**, the outer arrows follow peer IDs clockwise. Equal spacing shows order, not key range size. Dashed lines across the ring appear only during direct transfers. For example, `Lookup(42)` uses a finger (a routing shortcut) from N0 to N32 before reaching N45.
+
 <details>
 <summary>Earlier interface: simulation demo and coordinator view</summary>
 

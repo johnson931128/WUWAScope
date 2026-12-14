@@ -417,6 +417,7 @@ public sealed partial class TopologyDiagram : Control
 
     private Dictionary<string, Rect> BuildClusterLayout(SimulationState state)
     {
+        if (state.ScenarioId == ChordScenarioId) return BuildChordLayout(state.Nodes);
         if (state.ScenarioId == TaskSchedulingScenarioId && TryBuildTaskSchedulingLayout(state.Nodes, out var taskLayout))
         {
             return taskLayout;
@@ -794,7 +795,11 @@ public sealed partial class TopologyDiagram : Control
 
         foreach (var link in state.Links)
         {
-            var route = BuildNodeRoute(link.SourceNodeId, link.TargetNodeId);
+            var busy = state.InFlightMessages.Any(m => OnLink(m, link));
+            var chord = state.ScenarioId == ChordScenarioId;
+            var ring = chord && link.Id.StartsWith("ring-", StringComparison.Ordinal);
+            if (chord && !ring && !busy) continue;
+            var route = chord ? BuildChordRoute(link, ring) : BuildNodeRoute(link.SourceNodeId, link.TargetNodeId);
             if (route.Count < 2)
             {
                 continue;
@@ -808,8 +813,8 @@ public sealed partial class TopologyDiagram : Control
             else
             {
                 var tree = state.ScenarioId == TaskSchedulingScenarioId;
-                var busy = state.InFlightMessages.Any(m => OnLink(m, link));
-                DrawRoute(ctx, route, !tree && link.IsHeartbeatChannel, link.IsActive, IsHighlightedLink(link), !tree && !busy);
+                var dashed = chord ? !ring : !tree && link.IsHeartbeatChannel;
+                DrawRoute(ctx, route, dashed, link.IsActive, IsHighlightedLink(link), !tree && !busy);
                 if (UseZooKeeperRoute(link.SourceNodeId, link.TargetNodeId) && !busy)
                     DrawLinkCaption(ctx, link.Label, route);
             }
