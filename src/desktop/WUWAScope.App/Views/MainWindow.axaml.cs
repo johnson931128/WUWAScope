@@ -123,8 +123,13 @@ public partial class MainWindow : Window
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (sender is not MainWindowViewModel vm ||
-            e.PropertyName != nameof(MainWindowViewModel.CurrentState))
+        if (sender is not MainWindowViewModel vm) return;
+        if (e.PropertyName is nameof(MainWindowViewModel.IsComponentsTabSelected)
+            or nameof(MainWindowViewModel.LibrarySearchText))
+        {
+            LibraryScroll.ScrollToHome();
+        }
+        if (e.PropertyName != nameof(MainWindowViewModel.CurrentState))
         {
             return;
         }
@@ -138,6 +143,8 @@ public partial class MainWindow : Window
         // A new template starts from its own layout. Applying a draft in the same template
         // keeps the stored worker positions so surviving nodes stay where the user put them.
         _lastScenarioId = scenarioId;
+        LibraryScroll.ScrollToHome();
+        OutlineScroll.ScrollToHome();
         TopologyCanvas.ResetCustomLayout();
         vm.ClearWorkerPositions();
     }

@@ -129,7 +129,7 @@
               BorderThickness="0,0,1,0">
         <DockPanel>
 
-          <!-- Library tabs and search stay above the single scrolling column. -->
+          <!-- Keep search and the outline header outside the scrolling lists. -->
           <StackPanel DockPanel.Dock="Top" Margin="10,10,10,6" Spacing="8">
             <Border Background="{StaticResource PanelSubtleBgBrush}" CornerRadius="4" Padding="3">
               <Grid ColumnDefinitions="*,*">
@@ -187,16 +187,17 @@
                     Command="{Binding OpenTheoryNotesCommand}" />
           </Border>
 
-          <ScrollViewer VerticalScrollBarVisibility="Auto"
-                        HorizontalScrollBarVisibility="Disabled"
-                        Padding="10,2,10,10">
+          <Grid RowDefinitions="*,Auto">
+            <ScrollViewer x:Name="LibraryScroll"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Padding="10,2,10,8">
             <StackPanel Spacing="12">
 
               <!-- Component or template lists, filtered by the search box. -->
               <views:ComponentLibrary />
 
-              <!-- Components tab: draft controls under the tiles, then the outline. -->
-              <StackPanel Spacing="12" IsVisible="{Binding IsComponentsTabSelected}">
+              <StackPanel IsVisible="{Binding IsComponentsTabSelected}">
 
                 <!-- Task Scheduling draft: stepper, apply/discard and file actions under the tiles. -->
                 <Border IsVisible="{Binding CanEditDesign}"
@@ -324,8 +325,14 @@
                   </StackPanel>
                 </Border>
 
-                <!-- Outline: the same cluster tree, collapsed from its header. -->
-                <StackPanel Spacing="4">
+              </StackPanel>
+            </StackPanel>
+            </ScrollViewer>
+
+            <Border Grid.Row="1" IsVisible="{Binding IsComponentsTabSelected}"
+                    BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="0,1,0,0"
+                    Padding="10,5,0,4">
+                <StackPanel Spacing="4" Margin="0,0,10,0">
                   <Grid ColumnDefinitions="*,Auto">
                     <Button Grid.Column="0"
                             Classes="ghost"
@@ -347,7 +354,9 @@
                             Command="{Binding SelectClusterOverviewCommand}" />
                   </Grid>
 
-                  <StackPanel Spacing="1" IsVisible="{Binding IsOutlineExpanded}">
+                  <ScrollViewer x:Name="OutlineScroll" MaxHeight="180"
+                                IsVisible="{Binding IsOutlineExpanded}"
+                                VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <ItemsControl ItemsSource="{Binding ClusterNodes}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:NodeOutlineItem">
@@ -407,11 +416,10 @@
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                  </StackPanel>
+                  </ScrollViewer>
                 </StackPanel>
-              </StackPanel>
-            </StackPanel>
-          </ScrollViewer>
+            </Border>
+          </Grid>
         </DockPanel>
       </Border>
 
