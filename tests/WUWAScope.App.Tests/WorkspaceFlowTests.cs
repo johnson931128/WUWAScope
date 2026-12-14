@@ -10,7 +10,9 @@ public sealed class WorkspaceFlowTests
     public void SavedDraft_OpensWithoutDisturbingPlayback_AndAppliesAsFreshRun()
     {
         var editor = new MainWindowViewModel(new DiscreteEventSimulationEngine());
-        editor.AddWorker();
+        editor.AddWorkerAt(380, 124);
+        editor.SetWorkerLink(4, false);
+        editor.DraftDurationMs = 1100;
         var json = editor.ExportDesign();
         editor.DiscardDesign();
         Assert.Equal(3, editor.DraftWorkerCount);
@@ -21,6 +23,11 @@ public sealed class WorkspaceFlowTests
         var original = vm.CurrentState;
         vm.ImportDesign(json);
         Assert.Equal(4, vm.DraftWorkerCount);
+        Assert.Equal(380, vm.WorkerPositions[4].X);
+        Assert.False(vm.CanApplyDesign);
+        vm.ApplyDesign();
+        Assert.Same(original, vm.CurrentState);
+        vm.SetWorkerLink(4, true);
         const string invalid = """{"schemaVersion":1,"templateId":"task-scheduling","runtime":"simulation","workerCount":0}""";
         Assert.Throws<FormatException>(() => vm.ImportDesign(invalid));
         Assert.Equal(4, vm.DraftWorkerCount);
@@ -33,7 +40,10 @@ public sealed class WorkspaceFlowTests
         Assert.Equal(0, vm.VisualTimeMs);
         Assert.Contains(vm.ClusterNodes, n => n.Id == "worker-4");
         Assert.Contains(vm.CurrentState.Links, l => l.TargetNodeId == "worker-4");
-        vm.StepSimulation();
+        for (var i = 0; i < 30 && !vm.CurrentState.EventLog.Any(e => e.Type == SimulationEventType.TaskStarted); i++)
+            vm.StepSimulation();
+        var started = Assert.Single(vm.CurrentState.EventLog, e => e.Type == SimulationEventType.TaskStarted);
+        Assert.InRange(int.Parse(started.Payload["SimulatedDurationMs"]), 1040, 1180);
         vm.ResetSimulation();
         Assert.Equal(6, vm.CurrentState.Nodes.Count);
         vm.RemoveWorker();

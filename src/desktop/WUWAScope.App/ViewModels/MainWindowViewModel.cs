@@ -224,7 +224,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public int AppliedWorkerCount => AppliedWorkerNumbers.Count;
     public int DraftWorkerCount => DraftWorkerNumbers.Count;
-    public bool HasPendingDesignChanges => DisconnectedWorkers.Count > 0 || !DraftWorkerNumbers.SequenceEqual(AppliedWorkerNumbers);
+    public bool HasPendingDesignChanges => DraftDurationMs != _appliedDurationMs ||
+        DisconnectedWorkers.Count > 0 || !DraftWorkerNumbers.SequenceEqual(AppliedWorkerNumbers);
 
     public bool HasDesignMessage => !string.IsNullOrWhiteSpace(DesignMessage);
 
@@ -673,25 +674,8 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (!CanApplyDesign || !HasPendingDesignChanges) return;
         AppliedWorkerNumbers = DraftWorkerNumbers;
+        _appliedDurationMs = DraftDurationMs;
         SelectScenario(CurrentState.ScenarioId);
-    }
-
-    public string ExportDesign() => new TaskSchedulingDesign(DraftWorkerCount).ToJson();
-
-    public void ImportDesign(string json)
-    {
-        // Parse and validate before touching the draft, so a bad file never mutates the run.
-        var design = TaskSchedulingDesign.FromJson(json);
-
-        if (!CanEditDesign)
-        {
-            throw new InvalidOperationException("Designs can only be edited in Task Scheduling.");
-        }
-
-        DraftWorkerNumbers = Enumerable.Range(1, design.WorkerCount).ToArray();
-        DisconnectedWorkers = [];
-        NotifyDesignChanged();
-        DesignMessage = HasPendingDesignChanges ? "Draft opened." : "Design matches this run.";
     }
 
     [RelayCommand]
@@ -1340,7 +1324,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private ISimulationEngine CreateScenarioEngine(string scenarioId) =>
         scenarioId == "task-scheduling"
-            ? new DiscreteEventSimulationEngine(new ScenarioConfig(WorkerNumbers: AppliedWorkerNumbers), seed: 42)
+            ? new DiscreteEventSimulationEngine(new ScenarioConfig(WorkerNumbers: AppliedWorkerNumbers,
+                TaskExecutionDurationMs: _appliedDurationMs), seed: 42)
             : ScenarioFactory.Create(scenarioId, seed: 42);
 
     private void NotifyActionLabelsChanged()

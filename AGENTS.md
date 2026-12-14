@@ -2,7 +2,7 @@
 
 WUWAScope is a visual platform for distributed systems experiments and verification.
 The local .NET 10 / Avalonia app runs 11 simulations. Its first editor is limited
-to Task Scheduling worker counts. Free-form wiring, Docker services, automatic
+to Task Scheduling workers, links, positions and timing. Free-form wiring, Docker services, automatic
 verification and recorded replay are planned.
 Keep those distinctions visible in documentation, UI labels and progress reports.
 

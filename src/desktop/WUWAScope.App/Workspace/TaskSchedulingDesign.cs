@@ -1,90 +1,72 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using WUWAScope.Simulation.Contracts;
 
 namespace WUWAScope.App.Workspace;
 
-/// <summary>
-/// Version 1 of the Task Scheduling simulation preset. The worker count determines the
-/// sequential worker instances (worker-1 through worker-N) and their coordinator links.
-/// Layout and run history are deliberately not part of a saved design.
-/// </summary>
-public sealed record TaskSchedulingDesign(int WorkerCount)
+public sealed record Placement(double X, double Y);
+public sealed record WorkerDesign(int Number, bool? Connected);
+
+public sealed record TaskSchedulingDesign(
+    IReadOnlyList<WorkerDesign> Workers,
+    IReadOnlyDictionary<string, Placement> Positions,
+    int WorkDurationMs)
 {
-    /// <summary>Smallest supported number of workers.</summary>
     public const int MinWorkers = 1;
-
-    /// <summary>Largest supported number of workers.</summary>
     public const int MaxWorkers = 6;
+    public const int MinDurationMs = 200;
+    public const int MaxDurationMs = 1500;
 
-    private const int CurrentSchemaVersion = 1;
-    private const string TaskSchedulingTemplateId = "task-scheduling";
-    private const string SimulationRuntime = "simulation";
-
-    private static readonly JsonSerializerOptions JsonOptions = new()
+    private static readonly JsonSerializerOptions Options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         AllowDuplicateProperties = false,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         WriteIndented = true
     };
 
-    /// <summary>Gets the worker count, which is always inside the supported range.</summary>
-    public int WorkerCount { get; } = WorkerCount is >= MinWorkers and <= MaxWorkers
-        ? WorkerCount
-        : throw new ArgumentOutOfRangeException(
-            nameof(WorkerCount),
-            WorkerCount,
-            $"Worker count must be between {MinWorkers} and {MaxWorkers}.");
+    private sealed record Document(int SchemaVersion, string TemplateId, string Runtime,
+        int? WorkerCount, WorkerDesign[]? Workers, Dictionary<string, Placement>? Positions, int? WorkDurationMs);
 
-    /// <summary>Serializes the design as readable version 1 JSON.</summary>
-    public string ToJson() =>
-        JsonSerializer.Serialize(
-            new DesignDocument(CurrentSchemaVersion, TaskSchedulingTemplateId, SimulationRuntime, WorkerCount),
-            JsonOptions);
+    public string ToJson() => JsonSerializer.Serialize(new Document(
+        2, "task-scheduling", "simulation", null, Workers.ToArray(), Positions.ToDictionary(), WorkDurationMs), Options);
 
-    /// <summary>
-    /// Reads a saved design. Invalid JSON, an unsupported template, schema or runtime,
-    /// or a worker count outside the supported range causes a <see cref="FormatException"/>.
-    /// </summary>
     public static TaskSchedulingDesign FromJson(string json)
     {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            throw new FormatException("The design JSON is empty.");
-        }
-
-        DesignDocument? document;
+        if (string.IsNullOrWhiteSpace(json)) throw new FormatException("The design file is empty.");
+        Document? file;
         try
         {
-            document = JsonSerializer.Deserialize<DesignDocument>(json, JsonOptions);
+            file = JsonSerializer.Deserialize<Document>(json, Options);
         }
-        catch (JsonException exception)
+        catch (JsonException ex)
         {
-            throw new FormatException("The design JSON is malformed.", exception);
+            throw new FormatException("Check the file's JSON format.", ex);
         }
-
-        if (document is null)
-        {
-            throw new FormatException("The design JSON must be an object.");
-        }
-
-        if (document.SchemaVersion != CurrentSchemaVersion)
-        {
-            throw new FormatException($"Choose a version {CurrentSchemaVersion} design file.");
-        }
-
-        if (document.TemplateId != TaskSchedulingTemplateId || document.Runtime != SimulationRuntime)
-        {
+        if (file is not { TemplateId: "task-scheduling", Runtime: "simulation" })
             throw new FormatException("Choose a Task Scheduling simulation design.");
-        }
 
-        var workerCount = document.WorkerCount;
-        if (workerCount is < MinWorkers or > MaxWorkers)
+        if (file.SchemaVersion == 1 && file.WorkerCount is >= MinWorkers and <= MaxWorkers)
         {
-            throw new FormatException(
-                $"Worker count must be between {MinWorkers} and {MaxWorkers}.");
+            var workers = Enumerable.Range(1, file.WorkerCount.Value).Select(n => new WorkerDesign(n, true));
+            return new(workers.ToArray(), new Dictionary<string, Placement>(), new ScenarioConfig().TaskExecutionDurationMs);
         }
+        if (file.SchemaVersion != 2 || file.Workers is not { Length: >= MinWorkers and <= MaxWorkers } entries ||
+            file.Positions is null || file.WorkDurationMs is not (>= MinDurationMs and <= MaxDurationMs))
+            throw new FormatException("Check the design version, worker count and task duration.");
 
-        return new TaskSchedulingDesign(workerCount);
+        var ids = new HashSet<string> { "client", "coordinator" };
+        foreach (var worker in entries)
+        {
+            if (worker is not { Number: > 0 and < int.MaxValue, Connected: not null } || !ids.Add($"worker-{worker.Number}"))
+                throw new FormatException("Every worker needs a unique positive number and a connection setting.");
+        }
+        foreach (var (id, point) in file.Positions)
+        {
+            if (!ids.Contains(id) || point is null || !double.IsFinite(point.X) || !double.IsFinite(point.Y)
+                || Math.Abs(point.X) > 1_000_000 || Math.Abs(point.Y) > 1_000_000)
+                throw new FormatException("Check the node names and positions.");
+        }
+        return new(entries, file.Positions, file.WorkDurationMs.Value);
     }
-
-    private sealed record DesignDocument(int SchemaVersion, string? TemplateId, string? Runtime, int WorkerCount);
 }

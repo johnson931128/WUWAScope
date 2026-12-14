@@ -246,6 +246,13 @@
                       </StackPanel>
                     </Grid>
 
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="Task (ms)" FontSize="11" VerticalAlignment="Center"
+                                 ToolTip.Tip="Base simulated duration. Actual task time varies slightly." />
+                      <NumericUpDown Grid.Column="1" Minimum="200" Maximum="1500" Increment="50"
+                                     Value="{Binding DraftDurationMs, Mode=TwoWay}" FormatString="0"
+                                     Width="128" FontSize="12" Padding="5,3" />
+                    </Grid>
                     <TextBlock Text="{Binding DesignStateText}"
                                FontSize="10.5"
                                Foreground="{StaticResource MutedInkBrush}"
@@ -290,7 +297,7 @@
                               HorizontalAlignment="Stretch"
                               HorizontalContentAlignment="Center"
                               Click="OnSaveDesignClicked"
-                              ToolTip.Tip="Save this draft design as JSON (worker count only)" />
+                              ToolTip.Tip="Save the draft, connections, task time and layout as JSON" />
                       <Button Grid.Column="1"
                               Classes="ghost"
                               Content="Open"
@@ -424,6 +431,7 @@
                                           DisconnectedWorkers="{Binding DisconnectedWorkers}"
                                           AppliedWorkerNumbers="{Binding AppliedWorkerNumbers}"
                                           WorkerPositions="{Binding WorkerPositions}"
+                                          FixedPositions="{Binding FixedPositions}"
                                           CanAddWorker="{Binding CanAddWorker}" />
 
         <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="10,6">

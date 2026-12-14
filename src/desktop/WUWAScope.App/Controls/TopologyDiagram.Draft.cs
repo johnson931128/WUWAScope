@@ -16,6 +16,14 @@ public sealed partial class TopologyDiagram
 {
     /// <summary>Data format used when a Worker tile is dragged across controls.</summary>
     public const string WorkerDragFormat = "wuwascope/task-scheduling-worker";
+    public event Action<string, Point>? FixedNodeMoved;
+    public static readonly StyledProperty<IReadOnlyDictionary<string, Point>?> FixedPositionsProperty =
+        AvaloniaProperty.Register<TopologyDiagram, IReadOnlyDictionary<string, Point>?>(nameof(FixedPositions));
+    public IReadOnlyDictionary<string, Point>? FixedPositions
+    {
+        get => GetValue(FixedPositionsProperty);
+        set => SetValue(FixedPositionsProperty, value);
+    }
 
     private const double DraftWorkerHeight = 80.0;
     private static readonly Color DraftInkColor = Color.Parse("#41556E");

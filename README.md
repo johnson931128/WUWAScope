@@ -45,8 +45,9 @@ In **Distributed Task Scheduling**, drag **Worker** onto the cluster diagram or 
 Use **+** inside a machine to expand its modules and see their current states alongside other machines. Right-click a worker to disconnect its draft link. Drag between its port and the coordinator to reconnect it. Removing a link does not remove the worker or stop the current run. All workers must be connected before applying.
 
 - **Apply & Reset** starts the new cluster paused at time zero. Each worker gets a link to the coordinator.
-- **Discard** returns to the current worker count. Switching scenarios also discards pending edits.
-- **Save** writes the proposed worker count to a JSON preset. **Open** loads it as a draft. Positions and run history stay out of the file.
+- **Task time** sets the simulated base execution time, from 200 to 1,500 ms. Each task adds a seeded variation of −60 to +80 ms, with a 200 ms minimum.
+- **Discard** returns to the applied membership, connections and timing. Moving a box affects the view immediately. Use **Arrange** to restore automatic placement.
+- **Save** writes worker IDs, coordinator connections, manual node positions and task time to JSON. **Open** restores the layout and loads settings into the draft. Earlier worker-count files still open. History and health belong to a run, not a design.
 
 Try the failure below with two workers, then with one. Who can take over when the only worker stops?
 
@@ -99,7 +100,7 @@ dotnet run --project src/desktop/WUWAScope.App -- --open-node coordinator --tab 
 
 ## Roadmap
 
-1. **Extend the editor:** Add individual component selection for removal, configurable connections, validation and saved positions beyond the worker-count preset.
+1. **Extend the editor:** Support more templates, multiple clusters and links between compatible systems.
 2. **First Docker experiment:** Deploy that design locally, submit a job, crash its worker and watch another worker finish it. Stop and clean up the lab from the desktop.
 3. **Verification and replay:** Link each check to recorded evidence. Report missing evidence explicitly. Review a saved run without starting containers again.
 4. **More systems and views:** Add a teaching Raft cluster and native systems such as Kafka. Compare elections, partitions and message sequences using views suited to each system.

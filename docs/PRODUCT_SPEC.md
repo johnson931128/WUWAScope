@@ -2,7 +2,7 @@
 
 **Product:** A visual platform for distributed systems experiments and verification.
 
-**Delivery status:** The desktop workspace runs [11 simulations](../README.md#simulation-catalog). The first editor targets worker counts in Task Scheduling. General graph editing, Docker runtimes, recorded traces and automated experiment reports are planned. See [Architecture](ARCHITECTURE.md) for implementation boundaries.
+**Delivery status:** The desktop workspace runs [11 simulations](../README.md#simulation-catalog). The Task Scheduling editor supports worker placement, links, timing and design files. General graph editing, Docker runtimes, recorded traces and automated experiment reports are planned. See [Architecture](ARCHITECTURE.md) for implementation boundaries.
 
 ## 1. Who uses it and why
 
@@ -47,8 +47,8 @@ Scenario · SIMULATED          Playback · Clock                Panel toggles
 | Client and coordinator | One of each. Required by this template. |
 | Worker | Keep one to six workers. Drag a worker onto the canvas or add one automatically. Removing an individual worker leaves the IDs of its neighbors unchanged. A second worker is needed for reassignment during a crash. |
 | Link | Generated from client to coordinator and coordinator to each worker. Removing a worker removes its link in the next run. |
-| Draft | Proposed count only. The tree, canvas, story and fault controls always refer to the active run. Discard restores the applied count. |
-| Preset file | Versioned JSON with template, runtime and worker count. It does not capture positions, messages or current health. Opening a file changes only the draft. |
+| Draft | Proposed membership, coordinator links and base execution time. Dashed overlays mark draft changes. Discard restores applied settings. Moving a node is a view operation. |
+| Preset file | Versioned JSON with template, runtime, stable worker IDs, links, task time and manual node positions. Opening a file updates the layout and draft without changing the active engine. |
 
 Applying changes starts a fresh paused simulation at time zero. Reset keeps the applied worker count. Switching scenarios drops uncommitted changes and remembers the applied count for this session. Hide the editor for other scenarios. A rejected file must leave both draft and run intact.
 

@@ -47,6 +47,10 @@ public partial class MainWindow : Window
 
         TopologyCanvas.WorkerDropRequested += (x, y) =>
             DataContext is MainWindowViewModel vm ? vm.AddWorkerAt(x, y) : null;
+        TopologyCanvas.FixedNodeMoved += (id, center) =>
+        {
+            if (DataContext is MainWindowViewModel vm) vm.MoveFixedNode(id, center);
+        };
 
         TopologyCanvas.WorkerLinkRequested += (number, connected) =>
         {
@@ -192,11 +196,11 @@ public partial class MainWindow : Window
 
     private void OnResetLayoutClicked(object? sender, RoutedEventArgs e)
     {
-        TopologyCanvas.ResetCustomLayout();
         if (DataContext is MainWindowViewModel vm)
         {
             vm.ClearWorkerPositions();
         }
+        TopologyCanvas.ResetCustomLayout();
     }
 
     private async void OnSaveDesignClicked(object? sender, RoutedEventArgs e)

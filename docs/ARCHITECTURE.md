@@ -23,20 +23,25 @@ ISimulationEngine → selected scenario engine
 
 `App.axaml.cs` starts Task Scheduling. `MainWindow.axaml.cs` forwards input and frame timing. `MainWindowViewModel` reads `ScenarioCatalog.All`, creates Task Scheduling with the applied worker count and uses `ScenarioFactory.Create` for other scenarios. `TopologyDiagram` draws the current view. Task Scheduling's tree layout belongs to the desktop, independent of engine coordinates. A frame can advance the visual clock but cannot invent a state transition.
 
-### Task Scheduling preset v1
+### Task Scheduling design v2
 
-`Workspace/TaskSchedulingDesign.cs` in the desktop project describes the input to a new simulation. The only editable value is `workerCount`. The template derives numbered workers and their links, so the file does not contain a second copy of the graph.
+`Workspace/TaskSchedulingDesign.cs` describes the input to a new simulation. A worker's number identifies it independently of its position or order. The template has one coordinator, so each worker needs only one connection flag. Manual positions use canvas coordinates, independent of pan and zoom.
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "templateId": "task-scheduling",
   "runtime": "simulation",
-  "workerCount": 3
+  "workers": [
+    {"number": 1, "connected": true},
+    {"number": 3, "connected": true}
+  ],
+  "positions": {"worker-3": {"x": 180, "y": 160}},
+  "workDurationMs": 650
 }
 ```
 
-The editor accepts one to six workers. Opening a preset validates the entire input before replacing the draft. Applying a draft creates the simulation with `ScenarioConfig.WorkerCount`. The simulation remains independent of file pickers, JSON and display controls. A future format that supports arbitrary IDs and wiring needs an explicit migration from this count-based format.
+The editor accepts one to six workers. The v1 reader turns `workerCount` into sequential connected workers. Validate the file before replacing the draft. A disconnected worker can be saved but blocks execution. Apply passes ordered `WorkerNumbers` and `TaskExecutionDurationMs` to the engine. The engine copies the numbers so later edits cannot change a reset run.
 
 ## Proposed platform boundaries
 

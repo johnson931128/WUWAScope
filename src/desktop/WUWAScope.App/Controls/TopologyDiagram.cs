@@ -134,6 +134,7 @@ public sealed partial class TopologyDiagram : Control
             DisconnectedWorkersProperty,
             AppliedWorkerNumbersProperty,
             WorkerPositionsProperty,
+            FixedPositionsProperty,
             CanAddWorkerProperty);
     }
 
@@ -663,6 +664,8 @@ public sealed partial class TopologyDiagram : Control
         }
 
         rect = ApplyWorkerPosition(nodeId, rect);
+        if (SimulationState?.ScenarioId == TaskSchedulingScenarioId && FixedPositions?.TryGetValue(nodeId, out var center) == true)
+            rect = RectFromCenter(center, rect.Width, rect.Height);
 
         return _nodeDragOffsets.TryGetValue(nodeId, out var offset)
             ? Offset(rect, offset.X, offset.Y)
@@ -1428,6 +1431,13 @@ public sealed partial class TopologyDiagram : Control
 
         if (wasDrag)
         {
+            if (!target.IsModule && SimulationState?.ScenarioId == TaskSchedulingScenarioId &&
+                target.Id is "coordinator" or "client")
+            {
+                var point = GetNodeRect(target.Id).Center;
+                _nodeDragOffsets.Remove(target.Id);
+                FixedNodeMoved?.Invoke(target.Id, point);
+            }
             if (target.WorkerNumber is int workerNumber)
             {
                 var center = target.IsDraftWorker
