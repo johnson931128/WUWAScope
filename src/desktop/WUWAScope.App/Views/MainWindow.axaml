@@ -187,12 +187,12 @@
                     Command="{Binding OpenTheoryNotesCommand}" />
           </Border>
 
-          <Grid RowDefinitions="*,Auto">
+          <Grid x:Name="LibraryArea" RowDefinitions="*,Auto" SizeChanged="SizeOutline">
             <ScrollViewer x:Name="LibraryScroll"
                           VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled"
                           Padding="10,2,10,8">
-            <StackPanel Spacing="12">
+            <StackPanel x:Name="LibraryContent" Spacing="12" VerticalAlignment="Top" SizeChanged="SizeOutline">
 
               <!-- Component or template lists, filtered by the search box. -->
               <views:ComponentLibrary />

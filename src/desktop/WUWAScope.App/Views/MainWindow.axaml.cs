@@ -149,6 +149,15 @@ public partial class MainWindow : Window
         vm.ClearWorkerPositions();
     }
 
+    private void SizeOutline(object? sender, SizeChangedEventArgs e)
+    {
+        // Lend unused palette space to the outline. Keep the palette reachable
+        // even when many nodes are expanded in a short window.
+        var height = LibraryArea.Bounds.Height;
+        var reserved = Math.Min(180, height * .32);
+        OutlineScroll.MaxHeight = Math.Max(reserved, height - LibraryContent.Bounds.Height - 52);
+    }
+
     private void OnPlaybackTick(object? sender, EventArgs e)
     {
         var nowSec = _frameClock.Elapsed.TotalSeconds;

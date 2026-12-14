@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Media;
 using WUWAScope.Simulation.Models;
 
@@ -9,13 +10,13 @@ namespace WUWAScope.App.Controls;
 
 /// <summary>
 /// Flat, top-down drawing of a simulated cluster. Nodes are plain outlined
-/// rectangles on a white background. The Task Scheduling scenario uses a
-/// fixed client → coordinator → worker-row layout; other scenarios keep their
-/// engine position as the starting point and are spread apart when needed.
+/// rectangles on a white background. Template layouts take precedence over
+/// the compacted coordinates supplied by the simulation.
 /// </summary>
 public sealed partial class TopologyDiagram : Control
 {
     private const string TaskSchedulingScenarioId = "task-scheduling";
+    private const string ZooKeeperScenarioId = "zookeeper-coordination";
     private const double DragThresholdPx = 6.0;
     private const double MinZoom = 0.25;
     private const double MaxZoom = 2.2;
@@ -327,7 +328,7 @@ public sealed partial class TopologyDiagram : Control
         }
 
         const double paddingX = 28;
-        const double paddingY = 50;
+        var paddingY = SimulationState?.ScenarioId == TaskSchedulingScenarioId ? 50 : 28;
         var availableWidth = Math.Max(80, Bounds.Width - paddingX * 2);
         var availableHeight = Math.Max(80, Bounds.Height - paddingY * 2);
         var content = contentBounds.Value;
@@ -415,13 +416,17 @@ public sealed partial class TopologyDiagram : Control
         }
     }
 
-    private static Dictionary<string, Rect> BuildClusterLayout(SimulationState state)
+    private Dictionary<string, Rect> BuildClusterLayout(SimulationState state)
     {
         if (state.ScenarioId == TaskSchedulingScenarioId && TryBuildTaskSchedulingLayout(state.Nodes, out var taskLayout))
         {
             return taskLayout;
         }
 
+        if (state.ScenarioId == ZooKeeperScenarioId)
+        {
+            return BuildZooKeeperLayout(state.Nodes);
+        }
         return BuildGenericLayout(state.Nodes);
     }
 
@@ -489,19 +494,51 @@ public sealed partial class TopologyDiagram : Control
             : -1;
     }
 
+    // Use the original spacing for nearby objects, but don't let sparse engine
+    // coordinates force Fit to shrink the labels to a fraction of their size.
+    private static double CompactPitch(IEnumerable<double> coordinates, double pitch, double span)
+    {
+        var values = coordinates.ToArray();
+        if (values.Length < 2) return pitch;
+        var extent = values.Max() - values.Min();
+        return extent > 0 ? Math.Min(pitch, span / extent) : pitch;
+    }
+
     private static Dictionary<string, Rect> BuildGenericLayout(IReadOnlyList<NodeState> nodes)
     {
+        var pitchX = CompactPitch(nodes.Select(n => n.GridX), GridScaleX, 450);
+        var pitchY = CompactPitch(nodes.Select(n => n.GridY), GridScaleY, 440);
         var rects = new List<Rect>(nodes.Count);
         foreach (var node in nodes)
         {
             var size = GetNodeSize(node.Role);
             rects.Add(new Rect(
-                node.GridX * GridScaleX - size.Width / 2,
-                node.GridY * GridScaleY - size.Height / 2,
+                node.GridX * pitchX - size.Width / 2,
+                node.GridY * pitchY - size.Height / 2,
                 size.Width,
                 size.Height));
         }
 
+        // Align near-neighbours so small differences in engine coordinates
+        // don't turn straight connections into three-segment doglegs.
+        foreach (var axis in new[] { Orientation.Horizontal, Orientation.Vertical })
+        {
+            var horizontal = axis == Orientation.Horizontal;
+            double Center(int i) => horizontal ? rects[i].Center.X : rects[i].Center.Y;
+            var sorted = Enumerable.Range(0, rects.Count).OrderBy(Center).ToArray();
+            for (var first = 0; first < sorted.Length;)
+            {
+                var end = first + 1;
+                while (end < sorted.Length && Center(sorted[end]) - Center(sorted[first]) < 32) end++;
+                var middle = (Center(sorted[first]) + Center(sorted[end - 1])) / 2;
+                for (; first < end; first++)
+                {
+                    var i = sorted[first];
+                    var delta = middle - Center(i);
+                    rects[i] = horizontal ? Offset(rects[i], delta, 0) : Offset(rects[i], 0, delta);
+                }
+            }
+        }
         var separated = SeparateBoxes(rects, LayoutGapX, LayoutGapY);
         var layout = new Dictionary<string, Rect>(nodes.Count);
         for (var i = 0; i < nodes.Count; i++)
@@ -514,14 +551,16 @@ public sealed partial class TopologyDiagram : Control
 
     private static Dictionary<string, Rect> BuildModuleLayout(IReadOnlyList<ModuleState> modules)
     {
+        var pitchX = CompactPitch(modules.Select(m => m.GridX), GridScaleX, 440);
+        var pitchY = CompactPitch(modules.Select(m => m.GridY), GridScaleY, 420);
         var rects = new List<Rect>(modules.Count);
         foreach (var module in modules)
         {
             const double width = 176;
             const double height = 62;
             rects.Add(new Rect(
-                module.GridX * GridScaleX - width / 2,
-                module.GridY * GridScaleY - height / 2,
+                module.GridX * pitchX - width / 2,
+                module.GridY * pitchY - height / 2,
                 width,
                 height));
         }
@@ -770,6 +809,8 @@ public sealed partial class TopologyDiagram : Control
             {
                 var tree = state.ScenarioId == TaskSchedulingScenarioId;
                 DrawRoute(ctx, route, !tree && link.IsHeartbeatChannel, link.IsActive, IsHighlightedLink(link), !tree);
+                if (UseZooKeeperRoute(link.SourceNodeId, link.TargetNodeId))
+                    DrawLinkCaption(ctx, link.Label, route);
             }
 
             routes.Add((link, route));
@@ -1096,6 +1137,10 @@ public sealed partial class TopologyDiagram : Control
             }
         }
 
+        if (UseZooKeeperRoute(sourceNodeId, targetNodeId))
+        {
+            return BuildZooKeeperRoute(sourceRect, targetRect);
+        }
         return BuildOrthogonalRoute(sourceRect, targetRect);
     }
 
@@ -1124,7 +1169,9 @@ public sealed partial class TopologyDiagram : Control
         var dx = target.Center.X - source.Center.X;
         var dy = target.Center.Y - source.Center.Y;
 
-        if (Math.Abs(dx) >= Math.Abs(dy))
+        var gapX = Math.Abs(dx) - (source.Width + target.Width) / 2;
+        var gapY = Math.Abs(dy) - (source.Height + target.Height) / 2;
+        if (gapX >= gapY)
         {
             var startX = dx >= 0 ? source.Right : source.Left;
             var endX = dx >= 0 ? target.Left : target.Right;
