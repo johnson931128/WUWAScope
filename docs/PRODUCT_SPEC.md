@@ -47,7 +47,7 @@ The app helps you see and answer practical questions:
 
 **Level 1 — Cluster View (Whole System):**
 - Shows all machines, how they connect, each machine's current status, messages moving along links, and which worker is running which task.
-- Clicking **Coordinator** opens the Coordinator's Node View; clicking **Worker 2** opens Worker 2's Node View.
+- Single-click a machine to inspect it. Double-click it or choose **Inside** to open its Node View.
 - Hovering over a moving message shows who sent it, who it is going to, its type, ID, and attempt number.
 
 **Level 2 — Node View (Inside One Machine):**
@@ -60,7 +60,7 @@ The app helps you see and answer practical questions:
 
 **Level 3 — Module View (Inside One Internal Part):**
 - Shows that module's current state, recent inputs and outputs, queue entries, counters, and related events.
-- Clicking an event in the bottom timeline focuses the related machine and module whenever possible.
+- Selecting an event in **Story → Packet Flow** focuses the related machine and module whenever possible.
 - This is a clean logical inspection view — we are not trying to emulate a real operating system kernel or CPU threads.
 
 All three views stay live and in sync as the simulation advances.
@@ -78,7 +78,7 @@ WUWAScope borrows the **clear, step-by-step visual storytelling** feel of *Desig
 - **Never rely on color alone:** Every status uses both a clear text badge/icon and a distinct color.
 - **Standard status labels:** `Idle`, `Queued`, `Processing`, `Healthy`, `Suspected`, `Failed`, `Recovering`.
 - **Always-visible playback controls:** Play, Pause, Step, and Reset stay accessible whether you are viewing the Cluster, a Node, or a Module.
-- **Desktop ergonomics:** Supports keyboard navigation (`Space`, `N`, `R`, `Esc`), clear focus rings, crisp HiDPI scaling (Skia vector rendering in Avalonia), and one-click collapsible left, right, and bottom panels so the 2.5D canvas can take center stage.
+- **Desktop ergonomics:** Supports keyboard navigation (`Space`, `N`, `R`, `Esc`), clear focus rings, crisp HiDPI scaling and collapsible Explorer and Story panels.
 
 ---
 
@@ -117,13 +117,14 @@ Every step must be visible through canvas highlights, module updates, and timeli
 ### 5.2 Failure Flow (Fault Path)
 
 1. Submit a job and let `Worker 1` start working on Task `T1` (`Attempt A1`).
-2. Trigger **Crash Worker 1** (or **Delay Next Message** to simulate a stalled worker/network).
+2. Trigger **Crash Worker 1**.
 3. Time moves forward — the Coordinator does **not** magically know instantly. Instead, expected heartbeats from `Worker 1` fail to arrive.
 4. Once the heartbeat timeout expires, the Coordinator marks `Worker 1` as timed out and marks `Attempt A1` as lost.
 5. Task `T1` goes back into the waiting queue and is dispatched to `Worker 2` as **Attempt `A2`**.
 6. `Worker 2` finishes and sends back the result; the Coordinator accepts `A2`.
-7. If `A1`'s late result arrives afterward (for example, after a delayed message finally delivers), the Coordinator labels it **stale** and ignores it.
-8. Triggering **Recover Worker 1** brings `Worker 1` back online cleanly so it can accept future tasks.
+7. Triggering **Recover Worker 1** brings `Worker 1` back online cleanly so it can accept future tasks.
+
+**Separate network fault:** Delay and drop apply to the next non-heartbeat message. A long delay can cause an attempt to time out while the worker keeps sending heartbeats. If `A1`'s result arrives after `A2` is accepted, the Coordinator labels it **stale** and ignores it.
 
 **User failure controls:** `Crash / Recover Worker`, `Delay Next Message`, `Drop Next Message`, `Reset`, and `Playback Speed`.
 
@@ -145,9 +146,10 @@ Every recorded event includes a unique ID, simulated timestamp, sequence number,
 
 The simulation engine lives in its own C# library with zero references to Avalonia or any UI framework. Minimal contract:
 
-- `CreateSimulation(ScenarioConfig config, int seed)` — creates a fresh simulation with a repeatable random seed.
+- `ScenarioFactory.Create(string scenarioId, int seed = 42)` — creates the selected engine. For custom Task Scheduling settings, construct `DiscreteEventSimulationEngine` with a `ScenarioConfig` and seed.
+- `PeekNextEventTimeMs()` — returns the next event's simulated time, or `null` if none is queued.
 - `GetState()` — returns the current read-only snapshot of all machines, links, messages, jobs, tasks, and metrics.
-- `Step()` — processes **exactly one** next event from the queue and returns the event record plus updated state.
+- `Step()` — processes one event and returns its record and updated state, or reports `Executed = false` if there is no event.
 - `Reset()` — restores the exact starting state using the same config and seed.
 - `DispatchAction(UserAction action)` — queues a user action (like "Submit Job" or "Crash Worker 1") into the simulation timeline in a repeatable order.
 - `StateChanged` event / observable notification — lets the desktop UI refresh cleanly whenever state changes.
@@ -201,10 +203,10 @@ Every metric must clearly show a **Simulated** label. Never invent fake CPU%, me
 ```text
 WUWAScope.slnx
   src/
-    WUWAScope.Simulation/       # Pure C# engine: models, contracts, Phase 0 prototype stub (Phase 1 engine next)
+    WUWAScope.Simulation/       # Pure C# scenario engines, factory, contracts, models and prototype
     WUWAScope.App/              # Avalonia UI desktop app (Views, ViewModels, 2.5D Isometric Canvas, Styles)
   tests/
-    WUWAScope.Simulation.Tests/ # xUnit tests for models, contracts, and upcoming deterministic engine rules
+    WUWAScope.Simulation.Tests/ # xUnit tests for scenario rules, replay and failure handling
     WUWAScope.App.Tests/        # ViewModel navigation, filtering, and collapsible panel tests
   docs/
     PRODUCT_SPEC.md
@@ -250,15 +252,18 @@ WUWAScope.slnx
 | **Logical Clocks** | Happens-before ordering, Lamport & Vector Clock updates, concurrency (`∥`) | **Implemented (Phase 2)** | `Distributed-System` notes/01 §3–4 |
 | **Global Snapshots** | Chandy-Lamport FIFO Markers, channel recording (`SC`), `$1,000` conservation | **Implemented (Phase 2)** | `Distributed-System` notes/01 §6 |
 | **Leader Election (Teaching Raft)** | 5-node Terms, randomized timeouts, majority quorum (`3/5`), failover | **Implemented (Phase 2)** | `Distributed-System` notes/02 §4 & §11 |
-| **Network Partitions, Basic Paxos, Replication, Locks, Gossip** | Planned for Phase 3 after verifying notes and invariants | **Planned** | `Distributed-System` notes index |
+| **ZooKeeper** | Configuration updates, lock ownership and stale writes | **Implemented (Phase 2)** | `Distributed-System` notes/03 |
+| **P2P** | Chord lookups, failover and gossip | **Implemented (Phase 2)** | `Distributed-System` notes/04 |
+| **Distributed Transactions** | Two-phase commit, conflicting updates and coordinator failure | **Implemented (Phase 2)** | `Distributed-System` notes/05 |
+| **LevelDB** | Logging writes, finding keys and merging sorted files | **Implemented (Phase 2)** | `Distributed-System` notes/06 |
+| **HDFS and Spark** | Copying blocks and rebuilding lost data partitions | **Implemented (Phase 2)** | `Distributed-System` notes/07 |
+| **Kafka** | Partition ordering, replicas and consumer groups | **Implemented (Phase 2)** | `Distributed-System` notes/08 |
+| **Blockchain** | Proof of work, competing chains and tamper detection | **Implemented (Phase 2)** | `Distributed-System` notes/09 |
 
 Never describe planned scenarios as working features.
 
 ---
 
-## 10. Immediate Next Steps
+## 10. Planned Lab Tools
 
-1. Keep `README.md`, `AGENTS.md`, `GEMINI.md`, and this spec aligned with the **C# + Avalonia UI** desktop architecture.
-2. Share a short Phase 0 file plan and create the `.NET` solution (`WUWAScope.Simulation`, `WUWAScope.App`, and test projects).
-3. Build Phase 0 end to end: launchable Avalonia desktop window, 5-node cluster diagram, working Cluster → Node → Module drill-down, clearly labeled stub data, and clean Phase 1 engine interfaces.
-4. Run `dotnet build` and `dotnet test`, launch and verify the desktop app locally, and update `README.md` with exact working commands.
+The [Phase 3 roadmap](../README.md#roadmap) covers network partitions, custom delay and drop rules, moving through recorded events, trace export and import, and policy comparisons. These are planned extensions to the existing scenarios.
