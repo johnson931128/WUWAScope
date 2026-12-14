@@ -63,6 +63,8 @@ public sealed class MainWindowViewModelTests
         var vm = new MainWindowViewModel(new PrototypeStubEngine());
 
         Assert.True(vm.IsLeftSidebarOpen);
+        Assert.False(vm.IsRightInspectorOpen);
+        vm.SelectNode("worker-1");
         Assert.True(vm.IsRightInspectorOpen);
         Assert.True(vm.IsBottomTimelineOpen);
 

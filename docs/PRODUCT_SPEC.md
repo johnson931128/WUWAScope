@@ -12,7 +12,7 @@ The primary interface is a local C# and Avalonia desktop app. A first-time Docke
 
 ## 2. Available today: simulation
 
-The top bar selects a scenario and shows **SIMULATED**, Play/Pause, Step, Reset, speed and simulated time. Explorer lists nodes and modules. The center shows a flat diagram with moving messages. Story contains Packet Flow and Node Info.
+The top bar selects a scenario and shows **SIMULATED**, Play/Pause, Step, Reset, speed and simulated time. Explorer contains searchable Components and Templates tabs and a collapsible Outline. The center shows a flat diagram with moving messages. Story starts closed and opens on selection or request. It contains Packet Flow and Node Info.
 
 - Select a machine, open it, inspect a module and return with **Esc** without changing the run. Position changes affect the drawing only.
 - **Space** toggles playback, **N** steps through one event and **R** resets. The same settings, seed and ordered actions must reproduce the same event trace.
@@ -120,7 +120,22 @@ Example: checking “at most one accepted result for T1” requires the coordina
 
 The report records the template version, runtime, configuration, actions, observation window, evidence gaps and verdict per check. A passing run is not a proof of protocol correctness.
 
-## 7. Expansion criteria
+## 7. Workspace delivery stages
+
+Each stage builds on the previous one. Start with Task Scheduling. Expose an operation on other templates only when its behavior is defined for that system.
+
+| Stage | Acceptance gate |
+| --- | --- |
+| A · Library | Search components or templates in a compact left panel. Distinguish selecting an existing instance from adding one. Keep the main canvas visible and the inspector closed until requested. |
+| B · Placement | Click or drag a supported component onto the canvas. Respect pan and zoom. Move and delete individual instances without changing the identity of their neighbors. |
+| C · Relationships | Show the states of nested objects in place. Allow independent expansion. Distinguish a communication link from containment and cluster membership. Reject incompatible endpoints with an explanation. |
+| D · Persistence | Edit properties, validate a draft and round-trip stable IDs, positions, links and settings. Read earlier count-only presets. Invalid input leaves the current work intact. |
+| E · Execution | Apply a valid design to a supported simulation. Match actions and observations to the drawn objects. Keep unsupported compositions editable without pretending to run them. |
+| F · Local deployment | Deploy the first teaching system using Docker, observe actual service events and check the failure and cleanup paths in section 5. Keep simulation usable if Docker is missing. |
+
+Keep the visual language consistent across stages: white workspace, thin dark outlines, clear text, and color for status or selection. Keep secondary information out of the way until requested. A palette item must explain whether it adds an object, selects one or starts a new scenario.
+
+## 8. Expansion criteria
 
 After the worker experiment works, use a teaching Raft cluster to test changing roles, then a native Kafka template to test real administration and partial visibility. Raft is an algorithm; etcd is one implementation using it. Do not promise access to internal votes or messages a service does not expose.
 

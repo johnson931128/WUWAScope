@@ -41,6 +41,7 @@ public partial class App : Application
                     {
                         if (string.Equals(args[i + 1], "info", StringComparison.OrdinalIgnoreCase))
                         {
+                            vm.IsRightInspectorOpen = true;
                             vm.ShowExplainTabCommand.Execute(null);
                         }
                     }

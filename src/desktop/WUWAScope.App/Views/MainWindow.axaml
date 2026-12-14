@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:WUWAScope.App.ViewModels"
         xmlns:controls="using:WUWAScope.App.Controls"
+        xmlns:views="using:WUWAScope.App.Views"
         xmlns:contracts="using:WUWAScope.Simulation.Contracts"
         xmlns:conv="using:WUWAScope.App.Converters"
         x:Class="WUWAScope.App.Views.MainWindow"
@@ -104,7 +105,7 @@
                   Content="Explorer"
                   FontSize="11.5"
                   Foreground="{StaticResource MutedInkBrush}"
-                  ToolTip.Tip="Show or hide Left Explorer"
+                  ToolTip.Tip="Show or hide the component library and outline"
                   Command="{Binding ToggleLeftSidebarCommand}" />
           <Button Classes="ghost"
                   Content="Story"
@@ -119,197 +120,61 @@
     <!-- 2. FULL-HEIGHT 3-COLUMN WORKSPACE (NO BOTTOM PANEL!) -->
     <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*,Auto,Auto">
 
-      <!-- LEFT SIDEBAR: Clean VS Code Explorer Only -->
+      <!-- LEFT SIDEBAR: Component library, draft controls and navigable outline -->
       <Border Grid.Column="0"
-              Width="212"
+              Width="242"
               IsVisible="{Binding IsLeftSidebarOpen}"
               Background="{StaticResource PanelBgBrush}"
               BorderBrush="{StaticResource PanelBorderBrush}"
               BorderThickness="0,0,1,0">
-        <Grid RowDefinitions="Auto,Auto,*,Auto">
+        <DockPanel>
 
-          <!-- Compact Task Scheduling design card: worker-count draft above the Explorer tree -->
-          <Border Grid.Row="0"
-                  Padding="12"
-                  BorderBrush="{StaticResource PanelBorderBrush}"
-                  BorderThickness="0,0,0,1"
-                  IsVisible="{Binding CanEditDesign}">
-            <StackPanel Spacing="8">
-              <TextBlock Text="DESIGN" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource MutedInkBrush}" />
-
-              <TextBlock Text="1 Client  →  1 Coordinator" FontSize="11" FontWeight="SemiBold" />
-
-              <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Grid.Column="0" Spacing="1" VerticalAlignment="Center">
-                  <TextBlock Text="Workers" FontSize="11.5" FontWeight="SemiBold" />
-                  <TextBlock Text="{Binding DesignStateText}"
-                             FontSize="10.5"
-                             Foreground="{StaticResource MutedInkBrush}"
-                             TextWrapping="Wrap" />
-                </StackPanel>
-
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="1" VerticalAlignment="Center">
-                  <Button Classes="pill"
-                          Content="−"
-                          AutomationProperties.Name="Remove worker"
-                          Padding="6,1"
-                          FontSize="13"
-                          Command="{Binding RemoveWorkerCommand}"
-                          IsEnabled="{Binding CanRemoveWorker}"
-                          ToolTip.Tip="Remove the last worker from the draft (minimum 1)" />
-                  <TextBlock Text="{Binding DraftWorkerCount}"
-                             MinWidth="16"
-                             FontSize="12"
-                             FontWeight="Bold"
-                             TextAlignment="Center"
-                             VerticalAlignment="Center" />
-                  <Button Classes="pill"
-                          Content="+"
-                          AutomationProperties.Name="Add worker"
-                          Padding="6,1"
-                          FontSize="13"
-                          Command="{Binding AddWorkerCommand}"
-                          IsEnabled="{Binding CanAddWorker}"
-                          ToolTip.Tip="Add one worker to the draft (maximum 6)" />
-                </StackPanel>
-              </Grid>
-
-              <TextBlock Text="{Binding DesignHintText}"
-                         IsVisible="{Binding HasDesignHint}"
-                         FontSize="11"
-                         Foreground="{StaticResource MutedInkBrush}"
-                         TextWrapping="Wrap" />
-
-              <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasPendingDesignChanges}">
-                <Button Classes="pill-primary"
-                        Content="Apply &amp; Reset"
-                        Padding="8,3"
-                        FontSize="11"
-                        Command="{Binding ApplyDesignCommand}"
-                        ToolTip.Tip="Rebuild the simulation with the draft worker count and reset to t = 0 ms" />
-                <Button Classes="ghost"
-                        Content="Discard"
-                        Padding="6,3"
-                        FontSize="11"
-                        Command="{Binding DiscardDesignCommand}"
-                        ToolTip.Tip="Restore the applied worker count and keep the current run" />
-              </StackPanel>
-
+          <!-- Library tabs and search stay above the single scrolling column. -->
+          <StackPanel DockPanel.Dock="Top" Margin="10,10,10,6" Spacing="8">
+            <Border Background="{StaticResource PanelSubtleBgBrush}" CornerRadius="4" Padding="3">
               <Grid ColumnDefinitions="*,*">
                 <Button Grid.Column="0"
-                        Classes="ghost"
-                        Content="Save"
-                        Margin="0,0,2,0"
-                        Padding="6,2"
-                        FontSize="10.5"
+                        Classes="seg-tab"
+                        Classes.selected="{Binding IsComponentsTabSelected}"
+                        Content="Components"
+                        FontSize="11.5"
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Center"
-                        Click="OnSaveDesignClicked"
-                        ToolTip.Tip="Save this draft design as JSON (worker count only)" />
+                        Command="{Binding ShowComponentsTabCommand}" />
                 <Button Grid.Column="1"
-                        Classes="ghost"
-                        Content="Open"
-                        Margin="2,0,0,0"
-                        Padding="6,2"
-                        FontSize="10.5"
+                        Classes="seg-tab"
+                        Classes.selected="{Binding IsTemplatesTabSelected}"
+                        Content="Templates"
+                        FontSize="11.5"
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Center"
-                        Click="OnOpenDesignClicked"
-                        ToolTip.Tip="Open a saved design into the draft without resetting the run" />
+                        Command="{Binding ShowTemplatesTabCommand}" />
               </Grid>
+            </Border>
 
-              <TextBlock Text="{Binding DesignMessage}"
-                         IsVisible="{Binding HasDesignMessage}"
-                         FontSize="11"
-                         MaxLines="3"
-                         TextTrimming="CharacterEllipsis"
-                         ToolTip.Tip="{Binding DesignMessage}"
-                         Foreground="#9A5B13"
-                         TextWrapping="Wrap" />
-            </StackPanel>
-          </Border>
+            <Grid>
+              <TextBox Watermark="Search library..."
+                       Text="{Binding LibrarySearchText}"
+                       FontSize="11.5"
+                       Padding="7,5,24,5"
+                       ToolTip.Tip="Filter components or templates by name" />
+              <Button Classes="ghost"
+                      Content="×"
+                      Width="20"
+                      Padding="0"
+                      FontSize="14"
+                      Margin="0,0,3,0"
+                      VerticalAlignment="Center"
+                      HorizontalAlignment="Right"
+                      AutomationProperties.Name="Clear library search"
+                      ToolTip.Tip="Clear the search"
+                      IsVisible="{Binding HasLibrarySearch}"
+                      Command="{Binding ClearLibrarySearchCommand}" />
+            </Grid>
+          </StackPanel>
 
-          <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="12,10,8,6">
-            <TextBlock Grid.Column="0"
-                       Text="EXPLORER"
-                       FontSize="10.5"
-                       FontWeight="Bold"
-                       Foreground="{StaticResource MutedInkBrush}"
-                       VerticalAlignment="Center" />
-            <Button Grid.Column="1"
-                    Classes="tree-chevron"
-                    Width="NaN"
-                    Padding="6,1"
-                    Content="Cluster"
-                    FontSize="10.5"
-                    ToolTip.Tip="Show Cluster Overview"
-                    Command="{Binding SelectClusterOverviewCommand}" />
-          </Grid>
-
-          <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="6,0,6,8">
-            <ItemsControl ItemsSource="{Binding ClusterNodes}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:NodeOutlineItem">
-                  <StackPanel Spacing="1">
-                    <!-- Machine Tree Row -->
-                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,1">
-                      <Button Grid.Column="0"
-                              Classes="tree-chevron"
-                              Content="{Binding ChevronIcon}"
-                              FontSize="11"
-                              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ToggleNodeExpandedCommand}"
-                              CommandParameter="{Binding Id}" />
-
-                      <Button Grid.Column="1"
-                              Classes="tree-row"
-                              Classes.selected="{Binding IsSelected}"
-                              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectNodeCommand}"
-                              CommandParameter="{Binding Id}">
-                        <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
-                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      </Button>
-
-                      <Button Grid.Column="2"
-                              Classes="tree-chevron"
-                              Width="22"
-                              Content="→"
-                              FontSize="11"
-                              ToolTip.Tip="Open inside machine"
-                              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenNodeCommand}"
-                              CommandParameter="{Binding Id}" />
-                    </Grid>
-
-                    <!-- Indented Child Modules -->
-                    <Border IsVisible="{Binding IsExpanded}"
-                            Margin="10,0,0,2"
-                            Padding="10,1,0,2"
-                            BorderBrush="{StaticResource PanelBorderBrush}"
-                            BorderThickness="1,0,0,0">
-                      <ItemsControl ItemsSource="{Binding Modules}">
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="vm:ModuleListItem">
-                            <Button Classes="tree-row"
-                                    Classes.selected="{Binding IsSelected}"
-                                    Padding="6,3"
-                                    Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectModuleCommand}"
-                                    CommandParameter="{Binding Id}">
-                              <Grid ColumnDefinitions="Auto,*">
-                                <TextBlock Grid.Column="0" Text="•" Margin="0,0,6,0" FontSize="11" Foreground="{StaticResource MutedInkBrush}" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="11.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                              </Grid>
-                            </Button>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                    </Border>
-                  </StackPanel>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ScrollViewer>
-
-          <!-- Subtle Footer Link to Theory Notes -->
-          <Border Grid.Row="3"
+          <!-- Subtle footer link to theory notes -->
+          <Border DockPanel.Dock="Bottom"
                   BorderBrush="{StaticResource PanelBorderBrush}"
                   BorderThickness="0,1,0,0"
                   Padding="8,6">
@@ -321,7 +186,217 @@
                     HorizontalContentAlignment="Left"
                     Command="{Binding OpenTheoryNotesCommand}" />
           </Border>
-        </Grid>
+
+          <ScrollViewer VerticalScrollBarVisibility="Auto"
+                        HorizontalScrollBarVisibility="Disabled"
+                        Padding="10,2,10,10">
+            <StackPanel Spacing="12">
+
+              <!-- Component or template lists, filtered by the search box. -->
+              <views:ComponentLibrary />
+
+              <!-- Components tab: draft controls under the tiles, then the outline. -->
+              <StackPanel Spacing="12" IsVisible="{Binding IsComponentsTabSelected}">
+
+                <!-- Task Scheduling draft: stepper, apply/discard and file actions under the tiles. -->
+                <Border IsVisible="{Binding CanEditDesign}"
+                        Padding="8"
+                        CornerRadius="5"
+                        BorderBrush="{StaticResource PanelBorderBrush}"
+                        BorderThickness="1">
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="WORKER POOL DRAFT"
+                               FontSize="9.5"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource MutedInkBrush}" />
+
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Grid.Column="0"
+                                 Text="Workers"
+                                 FontSize="12"
+                                 FontWeight="SemiBold"
+                                 VerticalAlignment="Center" />
+
+                      <StackPanel Grid.Column="1"
+                                  Orientation="Horizontal"
+                                  Spacing="1"
+                                  VerticalAlignment="Center">
+                        <Button Classes="pill"
+                                Content="−"
+                                AutomationProperties.Name="Remove worker"
+                                Padding="6,1"
+                                FontSize="13"
+                                Command="{Binding RemoveWorkerCommand}"
+                                IsEnabled="{Binding CanRemoveWorker}"
+                                ToolTip.Tip="Remove the last worker from the draft (minimum 1)" />
+                        <TextBlock Text="{Binding DraftWorkerCount}"
+                                   MinWidth="16"
+                                   FontSize="12"
+                                   FontWeight="Bold"
+                                   TextAlignment="Center"
+                                   VerticalAlignment="Center" />
+                        <Button Classes="pill"
+                                Content="+"
+                                AutomationProperties.Name="Add worker"
+                                Padding="6,1"
+                                FontSize="13"
+                                Command="{Binding AddWorkerCommand}"
+                                IsEnabled="{Binding CanAddWorker}"
+                                ToolTip.Tip="Add one worker to the draft (maximum 6)" />
+                      </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="{Binding DesignStateText}"
+                               FontSize="10.5"
+                               Foreground="{StaticResource MutedInkBrush}"
+                               TextWrapping="Wrap" />
+
+                    <TextBlock Text="{Binding DesignHintText}"
+                               IsVisible="{Binding HasDesignHint}"
+                               FontSize="10.5"
+                               Foreground="{StaticResource MutedInkBrush}"
+                               TextWrapping="Wrap" />
+
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="4"
+                                IsVisible="{Binding HasPendingDesignChanges}">
+                      <Button Classes="pill-primary"
+                              Content="Apply &amp; Reset"
+                              Padding="8,3"
+                              FontSize="11"
+                              Command="{Binding ApplyDesignCommand}"
+                              ToolTip.Tip="Rebuild the simulation with the draft worker count and reset to t = 0 ms" />
+                      <Button Classes="ghost"
+                              Content="Discard"
+                              Padding="6,3"
+                              FontSize="11"
+                              Command="{Binding DiscardDesignCommand}"
+                              ToolTip.Tip="Restore the applied worker count and keep the current run" />
+                    </StackPanel>
+
+                    <Grid ColumnDefinitions="*,*">
+                      <Button Grid.Column="0"
+                              Classes="ghost"
+                              Content="Save"
+                              Margin="0,0,2,0"
+                              Padding="6,2"
+                              FontSize="10.5"
+                              HorizontalAlignment="Stretch"
+                              HorizontalContentAlignment="Center"
+                              Click="OnSaveDesignClicked"
+                              ToolTip.Tip="Save this draft design as JSON (worker count only)" />
+                      <Button Grid.Column="1"
+                              Classes="ghost"
+                              Content="Open"
+                              Margin="2,0,0,0"
+                              Padding="6,2"
+                              FontSize="10.5"
+                              HorizontalAlignment="Stretch"
+                              HorizontalContentAlignment="Center"
+                              Click="OnOpenDesignClicked"
+                              ToolTip.Tip="Open a saved design into the draft without resetting the run" />
+                    </Grid>
+
+                    <TextBlock Text="{Binding DesignMessage}"
+                               IsVisible="{Binding HasDesignMessage}"
+                               FontSize="10.5"
+                               MaxLines="3"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding DesignMessage}"
+                               Foreground="#9A5B13"
+                               TextWrapping="Wrap" />
+                  </StackPanel>
+                </Border>
+
+                <!-- Outline: the same cluster tree, collapsed from its header. -->
+                <StackPanel Spacing="4">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <Button Grid.Column="0"
+                            Classes="ghost"
+                            Content="{Binding OutlineHeaderLabel}"
+                            Padding="4,2"
+                            FontSize="10.5"
+                            FontWeight="Bold"
+                            Foreground="{StaticResource MutedInkBrush}"
+                            HorizontalAlignment="Left"
+                            Command="{Binding ToggleOutlineCommand}"
+                            ToolTip.Tip="Show or hide the cluster outline" />
+                    <Button Grid.Column="1"
+                            Classes="ghost"
+                            Content="Cluster"
+                            Padding="6,2"
+                            FontSize="10.5"
+                            Foreground="{StaticResource MutedInkBrush}"
+                            ToolTip.Tip="Show the cluster overview"
+                            Command="{Binding SelectClusterOverviewCommand}" />
+                  </Grid>
+
+                  <StackPanel Spacing="1" IsVisible="{Binding IsOutlineExpanded}">
+                    <ItemsControl ItemsSource="{Binding ClusterNodes}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:NodeOutlineItem">
+                          <StackPanel Spacing="1">
+                            <!-- Machine tree row -->
+                            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,1">
+                              <Button Grid.Column="0"
+                                      Classes="tree-chevron"
+                                      Content="{Binding ChevronIcon}"
+                                      FontSize="11"
+                                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ToggleNodeExpandedCommand}"
+                                      CommandParameter="{Binding Id}" />
+
+                              <Button Grid.Column="1"
+                                      Classes="tree-row"
+                                      Classes.selected="{Binding IsSelected}"
+                                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectNodeCommand}"
+                                      CommandParameter="{Binding Id}">
+                                <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                              </Button>
+
+                              <Button Grid.Column="2"
+                                      Classes="tree-chevron"
+                                      Width="22"
+                                      Content="→"
+                                      FontSize="11"
+                                      ToolTip.Tip="Open inside machine"
+                                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenNodeCommand}"
+                                      CommandParameter="{Binding Id}" />
+                            </Grid>
+
+                            <!-- Indented child modules -->
+                            <Border IsVisible="{Binding IsExpanded}"
+                                    Margin="10,0,0,2"
+                                    Padding="10,1,0,2"
+                                    BorderBrush="{StaticResource PanelBorderBrush}"
+                                    BorderThickness="1,0,0,0">
+                              <ItemsControl ItemsSource="{Binding Modules}">
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate x:DataType="vm:ModuleListItem">
+                                    <Button Classes="tree-row"
+                                            Classes.selected="{Binding IsSelected}"
+                                            Padding="6,3"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectModuleCommand}"
+                                            CommandParameter="{Binding Id}">
+                                      <Grid ColumnDefinitions="Auto,*">
+                                        <TextBlock Grid.Column="0" Text="•" Margin="0,0,6,0" FontSize="11" Foreground="{StaticResource MutedInkBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="11.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                      </Grid>
+                                    </Button>
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                              </ItemsControl>
+                            </Border>
+                          </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
       </Border>
 
       <GridSplitter Grid.Column="1"

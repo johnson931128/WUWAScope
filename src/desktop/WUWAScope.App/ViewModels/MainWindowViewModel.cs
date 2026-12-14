@@ -94,7 +94,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private bool _isLeftSidebarOpen = true;
 
     [ObservableProperty]
-    private bool _isRightInspectorOpen = true;
+    private bool _isRightInspectorOpen;
 
     [ObservableProperty]
     private bool _isBottomTimelineOpen = true;
@@ -1065,7 +1065,7 @@ public partial class MainWindowViewModel : ViewModelBase
             }
         }
 
-        IsRightInspectorOpen = true;
+        if (SelectedNodeId is not null) IsRightInspectorOpen = true;
         NotifyNavigationChanged();
         RefreshAllDerivedCollections();
     }

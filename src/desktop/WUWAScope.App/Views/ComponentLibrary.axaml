@@ -1,0 +1,172 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:primitives="using:Avalonia.Controls.Primitives"
+             xmlns:vm="using:WUWAScope.App.ViewModels"
+             xmlns:views="using:WUWAScope.App.Views"
+             x:Class="WUWAScope.App.Views.ComponentLibrary"
+             x:DataType="vm:MainWindowViewModel">
+
+  <UserControl.Styles>
+    <!-- Flat diagram tile: outlined box with a small vector drawing and its name below. -->
+    <Style Selector="Button.tile">
+      <Setter Property="Background" Value="#FFFFFF" />
+      <Setter Property="BorderBrush" Value="{StaticResource PanelBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="Padding" Value="4,5" />
+      <Setter Property="Margin" Value="0,0,4,4" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <Style Selector="Button.tile:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource PanelSubtleBgBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource MutedInkBrush}" />
+    </Style>
+
+    <Style Selector="Button.tile.selected">
+      <Setter Property="Background" Value="#EDF4FF" />
+      <Setter Property="BorderBrush" Value="#2B7DE9" />
+    </Style>
+
+    <Style Selector="Button.tile:disabled">
+      <Setter Property="Opacity" Value="0.45" />
+    </Style>
+
+    <!-- Template row: system category above a concise name. -->
+    <Style Selector="Button.template">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="Padding" Value="6,5" />
+      <Setter Property="Margin" Value="0,0,0,1" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <Style Selector="Button.template:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource PanelSubtleBgBrush}" />
+    </Style>
+
+    <Style Selector="Button.template.selected">
+      <Setter Property="Background" Value="#EDF4FF" />
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Spacing="12">
+
+    <!-- ================= COMPONENTS ================= -->
+    <StackPanel Spacing="10" IsVisible="{Binding IsComponentsTabSelected}">
+      <ItemsControl ItemsSource="{Binding ComponentGroups}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:ComponentGroupItem">
+            <StackPanel Spacing="5" Margin="0,0,0,4">
+              <TextBlock Text="{Binding Name}"
+                         FontSize="9.5"
+                         FontWeight="Bold"
+                         Foreground="{StaticResource MutedInkBrush}" />
+
+              <ItemsControl ItemsSource="{Binding Items}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <primitives:UniformGrid Columns="2" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ComponentTileItem">
+                    <Button Classes="tile"
+                            Classes.selected="{Binding IsSelected}"
+                            IsEnabled="{Binding IsEnabled}"
+                            ToolTip.Tip="{Binding ToolTip}"
+                            AutomationProperties.Name="{Binding AutomationName}"
+                            Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).ActivateComponentCommand}"
+                            CommandParameter="{Binding}">
+                      <StackPanel Spacing="2" HorizontalAlignment="Stretch">
+                        <views:ComponentGlyph Kind="{Binding GlyphKind}"
+                                              Width="42"
+                                              Height="30"
+                                              HorizontalAlignment="Center" />
+                        <TextBlock Text="{Binding Name}"
+                                   FontSize="10.5"
+                                   FontWeight="SemiBold"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   MaxLines="2"
+                                   TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <TextBlock Text="{Binding ComponentEmptyMessage}"
+                 IsVisible="{Binding !HasVisibleComponentGroups}"
+                 FontSize="11.5"
+                 Foreground="{StaticResource MutedInkBrush}"
+                 TextWrapping="Wrap"
+                 Margin="2,8" />
+
+      <TextBlock Text="{Binding WorkerLimitNote}"
+                 IsVisible="{Binding ShowWorkerLimitNote}"
+                 FontSize="10.5"
+                 Foreground="{StaticResource MutedInkBrush}"
+                 TextWrapping="Wrap"
+                 Margin="2,2,2,0" />
+    </StackPanel>
+
+    <!-- ================= TEMPLATES ================= -->
+    <StackPanel Spacing="6" IsVisible="{Binding IsTemplatesTabSelected}">
+      <TextBlock Text="Choosing a template starts a new run."
+                 FontSize="10.5"
+                 Foreground="{StaticResource MutedInkBrush}"
+                 TextWrapping="Wrap" />
+
+      <ItemsControl ItemsSource="{Binding TemplateItems}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:TemplateListItem">
+            <Button Classes="template"
+                    Classes.selected="{Binding IsActive}"
+                    ToolTip.Tip="{Binding ToolTip}"
+                    AutomationProperties.Name="{Binding Name}"
+                    Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).SelectTemplateCommand}"
+                    CommandParameter="{Binding Id}">
+              <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                <StackPanel Grid.Column="0" Spacing="1">
+                  <TextBlock Text="{Binding Category}"
+                             FontSize="9.5"
+                             FontWeight="Bold"
+                             Foreground="{StaticResource MutedInkBrush}"
+                             TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding Name}"
+                             FontSize="12"
+                             FontWeight="SemiBold"
+                             TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <TextBlock Grid.Column="1"
+                           Text="{Binding StatusText}"
+                           FontSize="10"
+                           FontWeight="SemiBold"
+                           Foreground="#2B5FA8"
+                           VerticalAlignment="Center"
+                           Margin="6,0,0,0" />
+              </Grid>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <TextBlock Text="{Binding TemplateEmptyMessage}"
+                 IsVisible="{Binding !HasVisibleTemplates}"
+                 FontSize="11.5"
+                 Foreground="{StaticResource MutedInkBrush}"
+                 TextWrapping="Wrap"
+                 Margin="2,8" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

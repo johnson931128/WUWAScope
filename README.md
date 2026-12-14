@@ -24,7 +24,7 @@ Today you can configure a simulated worker pool, rearrange nodes and inspect the
 
 The center shows the client above the coordinator and a row of workers below. Select a box for details in Story. **Fit** frames the diagram and **Arrange** restores the default positions.
 
-![Task Scheduling with two workers in the desktop workspace](docs/assets/workspace.png)
+![Task Scheduling with a searchable component library and three workers](docs/assets/workspace.png)
 
 ## Run locally
 
@@ -38,7 +38,9 @@ dotnet run --project src/desktop/WUWAScope.App
 
 ## Design a worker pool
 
-In **Distributed Task Scheduling**, open **Explorer**. Use **−** or **+** to choose one to six workers. The client and coordinator stay fixed. The canvas keeps showing the current run while you edit.
+Open **Explorer → Templates** to search the 11 simulations. Choosing a different template starts a new run. In **Components**, search by name or group. Select an existing machine to open Story, or expand **Outline** to inspect its modules.
+
+In **Distributed Task Scheduling**, click the **Worker** tile or use **−** and **+** to choose one to six workers. The client and coordinator stay fixed. The canvas keeps showing the current run while you edit.
 
 - **Apply & Reset** starts the new cluster paused at time zero. Each worker gets a link to the coordinator.
 - **Discard** returns to the current worker count. Switching scenarios also discards pending edits.
