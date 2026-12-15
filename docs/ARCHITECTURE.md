@@ -82,7 +82,53 @@ Expose supported actions for the selected system and runtime. Keep `ISimulationE
 
 Use Docker Compose to describe a group of services and their private network. Scope resources to a unique run. Record command requests, outcomes and independent readiness observations. Discover surviving resources by run identity after a desktop restart. Cleanup must be repeatable and leave unrelated containers and saved data alone.
 
-The first teaching services should exchange work directly. A collector observes their events; it does not deliver jobs or decide when a worker has failed. Native adapters translate documented management APIs, logs or metrics into the observations each product actually exposes.
+The teaching services exchange work directly. A collector observes their events; it does not deliver jobs or decide when a worker has failed.
+
+### Integrating software written in other languages
+
+The proposed deployment path is **C# → Docker Compose → distributed services**. Docker starts the processes. Once they are running, the desktop needs two different ways to interact with them:
+
+```text
+C# desktop → run controller
+              ├─ Docker runtime → Compose → containers, networks and storage
+              └─ system adapter → service endpoints → client and administration operations
+
+Docker observations + service observations → run record → live diagram and inspector
+```
+
+For example, stopping an etcd container is a Docker operation. Writing a key and asking which member is the leader are etcd operations. Docker can report that a process exited, but it cannot establish who won an election.
+
+| Responsibility | What belongs here |
+| --- | --- |
+| C# desktop | Select a run and instance, present supported actions, display results and identify stale or missing data. |
+| Run controller | Resolve each instance to a container and service endpoint for this run. Track requests, deadlines, cancellation and outcomes. |
+| Docker runtime | Start a named Compose project, inspect containers, collect available resource measurements, stop or restart a container and clean up the selected project. |
+| System template | Specify compatible software versions, node types, configuration, startup order, networking, storage and valid designs. |
+| System adapter | Translate typed operations into product calls, check service readiness and map responses, logs and metrics to observations with source IDs. |
+
+**Start with the existing preview.** `TeachingRun` currently handles both Compose and the teaching client's HTTP requests. When adding the live canvas, keep Docker commands in the runtime and move knowledge of `/submit` and `/state` behind the Task Scheduling adapter. Map `worker-3` to its run, container and worker session; a restarted process can have a new session while the design ID stays the same. Reuse `RunJournal` where its evidence is sufficient.
+
+**Choose integration by protocol, not implementation language.** Prefer a documented service API with a compatible .NET client. If a product requires its own command-line tool, use a version-matched tool with structured output. If only a language-specific library exposes the operation, consider a small helper container that runs that library and exposes a narrow interface. Keep the helper's failures separate from the service's health.
+
+| Candidate (not implemented) | Interface to evaluate | First useful observation |
+| --- | --- | --- |
+| etcd (Go) | v3 API or `etcdctl` JSON output | Member ID, reported leader, Raft term and result of a key read |
+| Redis (C) | Redis command protocol and `INFO` | Replication role and connection to the primary |
+| ZooKeeper (Java) | Client API and AdminServer | Session events and server state |
+| Kafka (JVM) | Admin API and Java management metrics | Partition leader and replicas in sync |
+| HDFS (Java) | WebHDFS and NameNode management metrics | File operation result and reported data nodes |
+
+Before adopting an image, pin a version and verify the required interfaces against it. For the [proposed etcd experiment](PRODUCT_SPEC.md#first-native-candidate-three-member-etcd), start with the official [container guide](https://etcd.io/docs/v3.6/op-guide/container/), [cluster status guide](https://etcd.io/docs/v3.6/tasks/operator/how-to-check-cluster-status/) and [v3 API reference](https://etcd.io/docs/v3.6/dev-guide/api_reference_v3/). These are design references, not a tested compatibility claim.
+
+### What the live diagram can show
+
+| Source | Display | Limit |
+| --- | --- | --- |
+| Docker | Container lifecycle and sampled CPU, memory or network counters when available | Network byte totals do not identify a peer, message type or packet count. |
+| Service API | Reported role, membership, work or application health | Keep the reporting member and sample time. Peers may disagree during a transition. |
+| Events and traces | Observed sends, receives and related operations | Animate a specific transfer only when the endpoints and timing are supported by evidence. Otherwise show the event or configured connection. |
+
+For example, if Docker reports a worker stopped but the coordinator still lists it as registered, show both facts. If the coordinator cannot be reached, mark its last report stale. Never fill missing live data from a simulation.
 
 ### Evidence and replay
 

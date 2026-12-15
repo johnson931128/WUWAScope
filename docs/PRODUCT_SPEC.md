@@ -100,9 +100,9 @@ Use readable labels, keyboard focus, icons alongside color, scalable graphics an
 | --- | --- | --- | --- |
 | Execution | In-process C# model | Instrumented services that exchange real messages | Existing software such as Kafka or etcd |
 | Time | Simulated clock | Wall time | Wall time |
-| Pause / Step | Freeze time / process one event | Review captured events while services continue | Same review behavior |
+| Pause / Step | Freeze time / process one event | No simulation clock; saved history is read-only | Review must not control live processes |
 | Fault | Engine action | Stop a process or affect a supported connection | Only operations supported by the system adapter |
-| Evidence | Engine snapshots and ordered events | Service events and container state | Exposed APIs, logs and measurements |
+| Evidence | Engine snapshots and ordered events | Coordinator events and desktop action outcomes | Exposed APIs, logs and measurements |
 | Repeatability | Same inputs produce the same trace | Repeat the procedure; timings can differ | Same limitation |
 
 Show **Simulated**, **Live · Teaching**, **Live · Native** or **Replay** with the original runtime. Live observation pause, container pause, graceful stop, crash and restart have different meanings and must have distinct controls. Never map simulation Reset to deletion of live data.
@@ -152,8 +152,32 @@ Each stage builds on the previous one. Start with Task Scheduling. Expose an ope
 
 Keep the visual language consistent across stages: white workspace, thin dark outlines, clear text, and color for status or selection. Keep secondary information out of the way until requested. A palette item must explain whether it adds an object, selects one or starts a new scenario.
 
-## 8. Expansion criteria
+## 8. Docker Lab roadmap
 
-After the worker experiment works, use a teaching Raft cluster to test changing roles, then a native Kafka template to test real administration and partial visibility. Raft is an algorithm; etcd is one implementation using it. Do not promise access to internal votes or messages a service does not expose.
+### Next: operate the existing teaching cluster from the canvas
 
-Later candidates include ZooKeeper, databases, caches, peer networks, distributed storage and stream processing. Each requires a deployable configuration, explicit limitations, observable checks and reliable teardown. The [simulation catalog](../README.md#simulation-catalog) is not a list of supported Docker systems.
+Use the [worker failure experiment](#5-first-end-to-end-experiment-worker-failure) to judge the first live workspace. The current preview already runs the services. The next step is to let a user understand and operate them from the diagram.
+
+1. Enter **Docker Lab** directly, choose **Task Scheduling**, configure two or more workers and deploy. If Docker is unavailable, explain how to start it and keep Algorithm Lab accessible.
+2. Show the run ID, runtime and deployed instances. Select a worker to see its container state, registration with the coordinator, current assignment if known, and the source and age of each observation.
+3. Submit a job through the client. Select the busy worker and request a crash. Record the request, Docker's result, the coordinator's timeout and the next assignment separately. If the job finished first, say so.
+4. Restart the same worker. Show when its process starts and when it registers again. If observation stops, mark the last report as stale rather than declaring the worker offline.
+5. Reopen an interrupted run by ID. Clean it up without touching another run or its recordings.
+
+### First native candidate: three-member etcd
+
+**Proposal, not available today.** Raft is an algorithm. etcd is a distributed key-value store that uses Raft. Algorithm Lab can explain the steps of an election; Docker Lab should show what clients and members actually report.
+
+| Experiment step | Evidence required |
+| --- | --- |
+| Deploy | Three distinct voting members report the same cluster ID. Record member IDs and the current leader. Leave leader selection to etcd. |
+| Establish a baseline | Write a key unique to this run. Read it back and record the returned value and revision. |
+| Stop the leader | Confirm the target is still the reported leader just before stopping its container. Record the target and outcome. Stopping a container does not remove a member. |
+| Observe recovery | The two remaining voters form a majority. Check that they report the same new leader, read the original value, then write and read a new value. Record any failed requests during the transition. |
+| Rejoin and clean up | Restart the original member with its data. Verify its identity and check that it catches up. Remove run-owned resources and report any retained data. |
+
+Declare the observation deadline before the experiment. Check leadership change and successful client operations separately. If the target changed before the stop or the observation window has gaps, mark the affected check **Inconclusive**. Polling can bound when a change was observed; it cannot reveal every vote or the exact election time.
+
+### Later systems
+
+Redis, ZooKeeper, Kafka and HDFS are candidates. Each needs a versioned deployment, a useful client operation, a failure and recovery exercise, documented evidence limits and reliable teardown. The [simulation catalog](../README.md#simulation-catalog) is not a list of supported Docker systems.

@@ -6,7 +6,7 @@
 
 **Explore distributed algorithms and operate distributed systems in Docker**
 
-[Run locally](#run-locally) · [Try a failure](#try-a-failure) · [Scenarios](#simulation-catalog) · [Roadmap](#roadmap) · [Product spec](docs/PRODUCT_SPEC.md)
+[Run locally](#run-locally) · [Simulate a failure](#try-a-failure) · [Try Docker](#try-a-real-worker-failure) · [Scenarios](#simulation-catalog) · [Roadmap](#roadmap)
 
 </div>
 
@@ -23,7 +23,9 @@ For example, in Algorithm Lab you can pause just before a worker timeout. In Doc
 | Teaching Docker | Separate client, coordinator and worker containers | Task Scheduling preview |
 | Native Docker | Existing software, such as Apache Kafka or etcd, using its own management interfaces | Planned |
 
-Configure a worker pool, rearrange nodes and run the design in simulation or on a local Docker engine. **Docker is optional for simulations.**
+**Docker is optional for simulations.** Today, Task Scheduling is the only design you can also deploy locally. [Try the Docker preview](#try-a-real-worker-failure) from the worker pool editor. Separate lab entry points are planned.
+
+The live deployment path is **C# desktop → Docker Compose → distributed services**. Docker packages each service with its own runtime. A system-specific adapter translates desktop actions into commands the service understands and reads back the results. This lets the desktop work with software written in other languages without rewriting it in C#. See [how native systems fit](docs/ARCHITECTURE.md#integrating-software-written-in-other-languages).
 
 The center shows the client above the coordinator and a row of workers below. Select a box for details in Story. **Fit** frames the diagram and **Arrange** restores the default positions.
 
@@ -118,10 +120,12 @@ Each check counts coordinator acceptances for one task from submission through c
 
 ## Roadmap
 
-1. **Extend the editor:** Support more templates, multiple clusters and links between compatible systems.
-2. **Docker recovery:** Find and manage runs left behind after a desktop crash.
-3. **Verification and replay:** Extend the single-acceptance check with more rules and a navigable timeline.
-4. **More systems and views:** Add a teaching Raft cluster and native systems such as Kafka. Compare elections, partitions and message sequences using views suited to each system.
+1. **Give each lab a direct entry point.** Start with the existing Task Scheduling services. Select a worker on the live diagram and compare its container state with what the coordinator reports.
+2. **Make local deployments reusable.** Separate Docker operations from system-specific commands. Recover interrupted runs and clean up only the selected run.
+3. **Try the first native integration.** The proposed experiment pairs the Raft simulation with a three-member etcd cluster. Stop the current leader and check whether the remaining members elect a replacement and can still serve requests.
+4. **Expand by system.** Consider Redis, ZooKeeper, Kafka and HDFS as their operations and observable behavior are validated. Extend the editor, checks and recorded views as each experiment needs them.
+
+See the [Docker Lab acceptance criteria](docs/PRODUCT_SPEC.md#8-docker-lab-roadmap) for the distinction between a working deployment and a verified experiment.
 
 ## Project guides
 
