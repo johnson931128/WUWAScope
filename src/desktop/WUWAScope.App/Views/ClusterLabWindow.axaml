@@ -46,7 +46,7 @@
         <Border BorderBrush="#CBD5E1" BorderThickness="1" Padding="10,8">
           <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="10">
             <TextBlock Text="Cluster · select a node" FontWeight="SemiBold" />
-            <Grid Grid.Row="1" x:Name="Topology" MinHeight="230" RowDefinitions="Auto,34,Auto" IsHitTestVisible="True" />
+            <Grid Grid.Row="1" x:Name="Topology" MinHeight="142" RowDefinitions="Auto,34,Auto" IsHitTestVisible="True" />
             <TextBlock Grid.Row="2" x:Name="TopologyCaption" FontSize="10" Foreground="#475569" TextWrapping="Wrap" />
           </Grid>
         </Border>

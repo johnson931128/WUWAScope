@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace WUWAScope.Docker;
@@ -60,6 +61,9 @@ internal static class DockerCommand
     }
 
     public static async Task<CommandResult> RunResultAsync(CancellationToken token, string? endpoint, params string[] args)
+        => await RunResultAsync(token, endpoint, null, args);
+
+    private static async Task<CommandResult> RunResultAsync(CancellationToken token, string? endpoint, string? standardInput, string[] args)
     {
         var desktop = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
             "Docker", "Docker", "resources", "bin", "docker.exe");
@@ -69,10 +73,13 @@ internal static class DockerCommand
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardOutput = true,
-            RedirectStandardError = true
+            RedirectStandardError = true,
+            RedirectStandardInput = standardInput is not null
         };
         start.StandardOutputEncoding = System.Text.Encoding.UTF8;
         start.StandardErrorEncoding = System.Text.Encoding.UTF8;
+        if (standardInput is not null)
+            start.StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
         if (useDesktop)
         {
             var directory = Path.GetDirectoryName(desktop)!;
@@ -91,6 +98,11 @@ internal static class DockerCommand
         var stderr = process.StandardError.ReadToEndAsync();
         try
         {
+            if (standardInput is not null)
+            {
+                await process.StandardInput.WriteAsync(standardInput.AsMemory(), token);
+                process.StandardInput.Close();
+            }
             await process.WaitForExitAsync(token);
         }
         catch (OperationCanceledException)
@@ -112,11 +124,21 @@ internal static class DockerCommand
 
     public static async Task<string> ComposeExecAsync(string endpoint, string project, string composeFile,
         string service, CancellationToken token, params string[] command)
+        => await ComposeExecCoreAsync(endpoint, project, composeFile, service, token, null, command);
+
+    public static async Task<string> ComposeExecWithInputAsync(string endpoint, string project, string composeFile,
+        string service, CancellationToken token, string? standardInput, params string[] command)
+        => await ComposeExecCoreAsync(endpoint, project, composeFile, service, token, standardInput, command);
+
+    private static async Task<string> ComposeExecCoreAsync(string endpoint, string project, string composeFile,
+        string service, CancellationToken token, string? standardInput, string[] command)
     {
         if (command.Length == 0 || command.Any(string.IsNullOrWhiteSpace))
             throw new ArgumentException("A fixed container command is required.", nameof(command));
-        var result = await RunResultAsync(token, endpoint, ["compose", "-p", project, "-f", composeFile,
-            "exec", "-T", service, .. command]);
+        var args = new List<string> { "compose", "-p", project, "-f", composeFile, "exec", "-T" };
+        args.Add(service);
+        args.AddRange(command);
+        var result = await RunResultAsync(token, endpoint, standardInput, args.ToArray());
         if (result.ExitCode != 0)
             throw new InvalidOperationException(result.Error.Trim() is { Length: > 0 } error
                 ? (error.Length > 450 ? error[^450..] : error) : "Docker command failed.");

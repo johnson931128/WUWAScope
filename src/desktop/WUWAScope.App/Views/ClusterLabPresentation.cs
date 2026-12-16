@@ -21,6 +21,12 @@ internal sealed record ClusterLabPresentation(
     bool PeerTopology,
     bool HasRecoveryCheck)
 {
+    internal string ReadLabel { get; init; } = "Read selected";
+    internal string RecoveryTarget { get; init; } = "recovered node";
+    internal string RestartOutcome { get; init; } = "Adapter restart completed and Docker reported running.";
+    internal TimeSpan OperationTimeout { get; init; } = TimeSpan.FromSeconds(60);
+    internal TimeSpan DeployTimeout { get; init; } = TimeSpan.FromSeconds(120);
+
     internal static ClusterLabPresentation Redis { get; } = new(
         "redis-evidence",
         "Write to primary",
@@ -32,7 +38,10 @@ internal sealed record ClusterLabPresentation(
         "Branches show configured primary-to-replica links, not packet traffic. Role is service-reported; container state is from Docker. Missing reports are unknown; old or failed observations are stale.",
         "A matching read is one observed replication result, not a durability guarantee.",
         PeerTopology: false,
-        HasRecoveryCheck: true);
+        HasRecoveryCheck: true)
+    {
+        RecoveryTarget = "recovered replica"
+    };
 
     internal static ClusterLabPresentation ZooKeeper { get; } = new(
         "zookeeper-evidence",
@@ -45,5 +54,28 @@ internal sealed record ClusterLabPresentation(
         "Three equal ZooKeeper peers. No peer-to-peer communication links are inferred; container state is from Docker and server state is reported by ZooKeeper.",
         "A matching read is one observed result, not proof of durability or general correctness.",
         PeerTopology: true,
-        HasRecoveryCheck: true);
+        HasRecoveryCheck: true)
+    {
+        RecoveryTarget = "recovered peer"
+    };
+
+    internal static ClusterLabPresentation Kafka { get; } = new(
+        "kafka-evidence",
+        "Write latest record",
+        "Stop selected broker",
+        "Restart selected broker",
+        "Verify cluster read",
+        "Record value",
+        "Write a baseline record, stop any broker, write a different record while it is stopped, restart it, wait for all three replicas in sync, then read the cluster using the recovered selected broker as bootstrap-server (not from its local storage).",
+        "Three equal Kafka brokers. Role is limited to partition leader or replica; container state is from Docker and partition/ISR state is reported by Kafka.",
+        "A matching cluster read through the recovered broker is one observed result, not a durability guarantee.",
+        PeerTopology: true,
+        HasRecoveryCheck: true)
+    {
+        ReadLabel = "Read cluster via selected broker",
+        RecoveryTarget = "cluster through the recovered broker as bootstrap",
+        RestartOutcome = "Kafka reported all three replicas in sync; Docker reports the broker running.",
+        OperationTimeout = TimeSpan.FromMinutes(4),
+        DeployTimeout = TimeSpan.FromMinutes(10)
+    };
 }

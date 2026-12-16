@@ -11,13 +11,12 @@ namespace WUWAScope.App.Views;
 
 public partial class ClusterLabWindow : Window
 {
-    private static readonly TimeSpan OperationTimeout = TimeSpan.FromSeconds(60);
-    private static readonly TimeSpan DeployTimeout = TimeSpan.FromSeconds(120);
     private static readonly TimeSpan CleanupTimeout = TimeSpan.FromSeconds(45);
     private readonly IClusterLab _lab;
     private readonly string _templateId;
     private readonly ClusterLabPresentation _presentation;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly SemaphoreSlim _pendingManualActions = new(1, 1);
     private readonly List<EvidenceEvent> _events = [];
     private readonly Dictionary<string, Button> _buttons = new(StringComparer.Ordinal);
     private LabNode[] _nodes = [];
@@ -29,6 +28,7 @@ public partial class ClusterLabWindow : Window
     private bool _deployed, _busy, _stopAttempted, _restarted, _verified;
     private bool _observationFailed, _checkInvalidated;
     private bool _polling;
+    private bool _pollSuperseded;
     private bool _closeRequested, _closeAllowed, _disposed;
     private bool _userCancelled;
     private int _sequence;
@@ -52,6 +52,7 @@ public partial class ClusterLabWindow : Window
         Identity.Text = $"Run {_lab.Id} · {_lab.Image}";
         Instructions.Text = _presentation.Instructions;
         Write.Content = _presentation.WriteLabel;
+        Read.Content = _presentation.ReadLabel;
         Stop.Content = _presentation.StopLabel;
         Restart.Content = _presentation.RestartLabel;
         Verify.Content = _presentation.VerifyLabel;
@@ -60,6 +61,7 @@ public partial class ClusterLabWindow : Window
         TopologyCaption.Text = _presentation.TopologyCaption;
         Value.Watermark = _presentation.ValueWatermark;
         AutomationProperties.SetName(Write, _presentation.WriteLabel);
+        AutomationProperties.SetName(Read, _presentation.ReadLabel);
         AutomationProperties.SetName(Stop, _presentation.StopLabel);
         AutomationProperties.SetName(Restart, _presentation.RestartLabel);
         AutomationProperties.SetName(Verify, _presentation.VerifyLabel);
@@ -79,8 +81,10 @@ public partial class ClusterLabWindow : Window
     {
         if (_presentation.PeerTopology)
         {
+            Topology.MinHeight = 0;
             Topology.RowDefinitions.Clear();
             Topology.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            Topology.ColumnSpacing = 14;
             for (var index = 0; index < _lab.Services.Count; index++)
                 Topology.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
             for (var index = 0; index < _lab.Services.Count; index++)
@@ -106,15 +110,16 @@ public partial class ClusterLabWindow : Window
         var button = new Button
         {
             Classes = { "node" },
-            MinWidth = 150,
+            MinWidth = _presentation.PeerTopology ? 0 : 150,
             MinHeight = 78,
             MaxWidth = primary ? 360 : 280,
+            Margin = _presentation.PeerTopology ? new Thickness(5, 8) : default,
             HorizontalAlignment = primary ? Avalonia.Layout.HorizontalAlignment.Center : Avalonia.Layout.HorizontalAlignment.Stretch
         };
         _buttons.Add(service, button);
         button.Click += (_, _) =>
         {
-            if (_busy) return;
+            if (_closeRequested) return;
             _selected = service;
             Render();
         };
@@ -165,7 +170,10 @@ public partial class ClusterLabWindow : Window
             if (_deployed && !_busy)
             {
                 _polling = true;
-                await RunOperationAsync("Poll observations", OperationTimeout, token => ObserveCoreAsync("Periodic observation", token), showProgress: false, preserveControls: true);
+                _pollSuperseded = false;
+                await RunOperationAsync("Poll observations", _presentation.OperationTimeout,
+                    token => ObserveCoreAsync("Periodic observation", token),
+                    showProgress: false, preserveControls: true);
                 _polling = false;
             }
         }
@@ -176,7 +184,7 @@ public partial class ClusterLabWindow : Window
     }
 
     private async void OnDeploy(object? sender, RoutedEventArgs e) =>
-        await RunOperationAsync("Deploy", DeployTimeout, async token =>
+        await RunOperationAsync("Deploy", _presentation.DeployTimeout, async token =>
         {
             var progress = new Progress<string>(SetNotice);
             await _lab.DeployAsync(progress, token);
@@ -187,7 +195,7 @@ public partial class ClusterLabWindow : Window
         });
 
     private async void OnWrite(object? sender, RoutedEventArgs e) =>
-        await RunOperationAsync(_presentation.WriteLabel, OperationTimeout, async token =>
+        await RunOperationAsync(_presentation.WriteLabel, _presentation.OperationTimeout, async token =>
         {
             if (_presentation.HasRecoveryCheck && _restarted && !_verified)
                 throw new InvalidOperationException("Verify the recovered node before writing again.");
@@ -225,16 +233,16 @@ public partial class ClusterLabWindow : Window
         }, actionKind: ClusterLabAction.Write);
 
     private async void OnRead(object? sender, RoutedEventArgs e) =>
-        await RunOperationAsync("Read selected", OperationTimeout, async token =>
+        await RunOperationAsync(_presentation.ReadLabel, _presentation.OperationTimeout, async token =>
         {
             var service = RequireSelection();
             var value = await _lab.ReadAsync(service, token);
-            SetEvent("Read", service, $"Returned value {JsonSerializer.Serialize(value)}.");
-            SetNotice($"Read from {service}: {value}");
+            SetEvent("Read", service, $"Returned value {JsonSerializer.Serialize(value)}. {_presentation.RecoveryTarget}");
+            SetNotice($"Read via {service}: {value}");
         });
 
     private async void OnStop(object? sender, RoutedEventArgs e) =>
-        await RunOperationAsync(_presentation.StopLabel, OperationTimeout, async token =>
+        await RunOperationAsync(_presentation.StopLabel, _presentation.OperationTimeout, async token =>
         {
             var service = RequireSelection();
             if (_stopAttempted) throw new InvalidOperationException("Only one stop attempt is allowed in this run.");
@@ -254,7 +262,7 @@ public partial class ClusterLabWindow : Window
         }, actionKind: ClusterLabAction.Stop);
 
     private async void OnRestart(object? sender, RoutedEventArgs e) =>
-        await RunOperationAsync(_presentation.RestartLabel, OperationTimeout, async token =>
+        await RunOperationAsync(_presentation.RestartLabel, _presentation.OperationTimeout, async token =>
         {
             var service = RequireSelection();
             if (_presentation.HasRecoveryCheck && (_stopped is null || service != _stopped))
@@ -264,13 +272,13 @@ public partial class ClusterLabWindow : Window
             await _lab.RestartAsync(service, token);
             await WaitForContainerStateAsync(service, "running", token);
             _restarted = true;
-            _restartRef = SetEvent("Restart", service, "Adapter restart completed and Docker reported running.");
-            Verdict.Text = $"Inconclusive — node is running; read it to verify the value written while it was stopped. {_presentation.EvidenceLimit}";
+            _restartRef = SetEvent("Restart", service, _presentation.RestartOutcome);
+            Verdict.Text = $"Inconclusive — recovery readiness passed; read via {_presentation.RecoveryTarget} to verify the value written while the node was stopped. {_presentation.EvidenceLimit}";
             await ObserveCoreAsync("After restart", token);
         }, actionKind: ClusterLabAction.Restart);
 
     private async void OnVerify(object? sender, RoutedEventArgs e) =>
-        await RunOperationAsync(_presentation.VerifyLabel, OperationTimeout, async token =>
+        await RunOperationAsync(_presentation.VerifyLabel, _presentation.OperationTimeout, async token =>
         {
             if (_stopped is null || _writtenWhileStopped is null || !_restarted)
                 throw new InvalidOperationException("Stop a node, write while Docker reports it exited, and restart that same node first.");
@@ -278,17 +286,18 @@ public partial class ClusterLabWindow : Window
             if (!IsObservedRunning(_stopped))
                 throw new InvalidOperationException("Wait for a fresh running-container observation before verification.");
             var actual = await _lab.ReadAsync(_stopped, token);
-            _getRef = SetEvent("Read", _stopped, $"Recovery check read: {JsonSerializer.Serialize(actual)}.");
+            _getRef = SetEvent("Read", _stopped,
+                $"Recovery check read via {_stopped} ({_presentation.RecoveryTarget}): {JsonSerializer.Serialize(actual)}.");
             _verified = true;
             var references = $"Refs: #{_stopRef}, #{_stoppedWriteRef}, #{_restartRef}, #{_getRef}.";
             Verdict.Text = actual == _writtenWhileStopped
-                ? $"Passed — read from {_stopped} matches the latest value written while it was stopped. {references} {_presentation.EvidenceLimit}"
-                : $"Failed — read from {_stopped} did not match the latest value written while it was stopped. {references}";
-            SetNotice($"Verification read from {_stopped}: {actual}");
+                ? $"Passed — {_presentation.RecoveryTarget} returned the latest value written while the node was stopped. {references} {_presentation.EvidenceLimit}"
+                : $"Failed — {_presentation.RecoveryTarget} did not return the latest value written while the node was stopped. {references}";
+            SetNotice($"Verification read via {_stopped}: {actual}");
         }, actionKind: ClusterLabAction.Verify);
 
     private async void OnRefresh(object? sender, RoutedEventArgs e) =>
-        await RunOperationAsync("Refresh observations", OperationTimeout, token => ObserveCoreAsync("Manual observation", token));
+        await RunOperationAsync("Refresh observations", _presentation.OperationTimeout, token => ObserveCoreAsync("Manual observation", token));
 
     private void OnCancelOperation(object? sender, RoutedEventArgs e)
     {
@@ -389,7 +398,40 @@ public partial class ClusterLabWindow : Window
         bool preserveControls = false,
         ClusterLabAction? actionKind = null)
     {
-        if (_busy || (_closeRequested && !allowClosing) || _disposed) return false;
+        if ((_closeRequested && !allowClosing) || _disposed) return false;
+        if (_busy)
+        {
+            if (!_polling) return false;
+
+            // Manual work takes priority over polling. Drain the poll first, then
+            // serialize requests that arrived while it was active.
+            await _pendingManualActions.WaitAsync();
+            try
+            {
+                while (_busy)
+                {
+                    if ((_closeRequested && !allowClosing) || _disposed) return false;
+                    var active = _activeTask;
+                    if (active is null) return false;
+                    if (_polling)
+                    {
+                        _pollSuperseded = true;
+                        _operationCancellation?.Cancel();
+                    }
+                    await active;
+                }
+
+                if ((_closeRequested && !allowClosing) || _disposed) return false;
+                if (_pollSuperseded) _polling = false;
+                return await RunOperationAsync(label, timeout, operation, allowClosing, showProgress,
+                    preserveControls, actionKind);
+            }
+            finally
+            {
+                _pendingManualActions.Release();
+            }
+        }
+
         _timer.Stop();
         _busy = true;
         _userCancelled = false;
@@ -416,6 +458,11 @@ public partial class ClusterLabWindow : Window
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
+            if (_polling && _pollSuperseded)
+            {
+                SetEvent("Poll superseded", label, "A manual action cancelled and replaced this periodic observation.");
+                return false;
+            }
             var timedOut = !_closeRequested && !_userCancelled;
             SetEvent(timedOut ? "Timeout" : "Cancel", label, timedOut ? $"{label} timed out." : $"{label} was cancelled.");
             SetNotice(timedOut ? $"{label} timed out. Retry or clean up." : $"{label} cancelled.");
@@ -457,6 +504,10 @@ public partial class ClusterLabWindow : Window
         {
             _nodes = await _lab.ObserveAsync(token);
             _observationFailed = false;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            throw;
         }
         catch
         {

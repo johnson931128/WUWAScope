@@ -63,6 +63,17 @@
               </StackPanel>
             </RadioButton>
           </Border>
+          <Border BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,12,0" Width="220">
+            <RadioButton x:Name="KafkaTemplateChoice" GroupName="DockerTemplate"
+                         VerticalAlignment="Top" AutomationProperties.Name="Native Kafka template"
+                         ToolTip.Tip="Three equal KRaft brokers; test a replicated record with one broker stopped">
+              <StackPanel Spacing="3">
+                <TextBlock Text="Native Kafka" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Text="Write a record with two brokers in sync, recover all three replicas, then read the cluster through the recovered broker."
+                           FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
+              </StackPanel>
+            </RadioButton>
+          </Border>
         </WrapPanel>
 
         <StackPanel x:Name="TaskTemplatePanel" Spacing="14">
@@ -132,6 +143,20 @@
               <TextBlock Text="Reads go directly to the selected peer. Restart waits for ZooKeeper readiness. No leader tree or peer-to-peer links are inferred from this view."
                          FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
               <TextBlock Text="Actions and observations are saved separately as local JSON evidence. This observes one run and does not prove durability or general correctness."
+                         FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel x:Name="KafkaTemplatePanel" Spacing="14" IsVisible="False">
+          <Border BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="16,14">
+            <StackPanel Spacing="8">
+              <TextBlock Text="Fixed template: three equal KRaft brokers" FontSize="13" FontWeight="SemiBold" />
+              <TextBlock Text="apache/kafka:4.3.2 runs each node as both broker and controller. There is no ZooKeeper. The run creates one partition, replication factor 3 and minimum in-sync replicas 2."
+                         FontSize="11.5" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
+              <TextBlock Text="Any broker may be stopped. Wait for the two remaining replicas in sync before writing a different value; restart waits for all three in sync. Verification reads the cluster using the recovered selected broker as bootstrap-server, not from that broker's local storage."
+                         FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
+              <TextBlock Text="Role means partition leader or replica only. Evidence is a bounded set of sampled observations and client results, not a protocol trace or durability guarantee."
                          FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
             </StackPanel>
           </Border>

@@ -10,6 +10,7 @@ namespace WUWAScope.App.Views;
 
 public partial class DockerLabWindow : Window
 {
+    private enum DockerTemplate { TaskScheduling, Etcd, Redis, ZooKeeper, Kafka }
     private const int DefaultWorkers = 3;
     private const int DefaultTaskTimeMs = 650;
     private static readonly IBrush NeutralNoticeBrush = new SolidColorBrush(Color.Parse("#475569"));
@@ -17,9 +18,7 @@ public partial class DockerLabWindow : Window
     private readonly HashSet<int> _disconnected = [];
     private readonly InterruptedRunsViewModel _recovery;
     private bool _syncingRunList;
-    private bool _etcdSelected;
-    private bool _redisSelected;
-    private bool _zooKeeperSelected;
+    private DockerTemplate _selectedTemplate = DockerTemplate.TaskScheduling;
 
     public DockerLabWindow()
     {
@@ -38,6 +37,7 @@ public partial class DockerLabWindow : Window
         EtcdTemplateChoice.IsCheckedChanged += OnTemplateChanged;
         RedisTemplateChoice.IsCheckedChanged += OnTemplateChanged;
         ZooKeeperTemplateChoice.IsCheckedChanged += OnTemplateChanged;
+        KafkaTemplateChoice.IsCheckedChanged += OnTemplateChanged;
         RebuildWorkers();
         UpdateTemplateView();
         UpdateSummary();
@@ -90,13 +90,15 @@ public partial class DockerLabWindow : Window
 
     private void OnTemplateChanged(object? sender, RoutedEventArgs e)
     {
-        var selectedEtcd = EtcdTemplateChoice.IsChecked == true;
-        var selectedRedis = RedisTemplateChoice.IsChecked == true;
-        var selectedZooKeeper = ZooKeeperTemplateChoice.IsChecked == true;
-        if (selectedEtcd == _etcdSelected && selectedRedis == _redisSelected && selectedZooKeeper == _zooKeeperSelected) return;
-        _redisSelected = selectedRedis;
-        _etcdSelected = selectedEtcd;
-        _zooKeeperSelected = selectedZooKeeper;
+        if (sender is not RadioButton { IsChecked: true } choice) return;
+        _selectedTemplate = choice.Name switch
+        {
+            nameof(EtcdTemplateChoice) => DockerTemplate.Etcd,
+            nameof(RedisTemplateChoice) => DockerTemplate.Redis,
+            nameof(ZooKeeperTemplateChoice) => DockerTemplate.ZooKeeper,
+            nameof(KafkaTemplateChoice) => DockerTemplate.Kafka,
+            _ => DockerTemplate.TaskScheduling
+        };
         Notice.Text = string.Empty;
         UpdateTemplateView();
         UpdateSummary();
@@ -104,20 +106,26 @@ public partial class DockerLabWindow : Window
 
     private void UpdateTemplateView()
     {
-        TaskTemplatePanel.IsVisible = !_etcdSelected && !_redisSelected && !_zooKeeperSelected;
-        EtcdTemplatePanel.IsVisible = _etcdSelected;
-        RedisTemplatePanel.IsVisible = _redisSelected;
-        ZooKeeperTemplatePanel.IsVisible = _zooKeeperSelected;
-        Preview.Content = _etcdSelected ? "Open etcd window…" : _redisSelected ? "Open Redis window…" : _zooKeeperSelected ? "Open ZooKeeper window…" : "Open preview…";
-        ToolTip.SetTip(Preview, _etcdSelected
-            ? "Open the Native etcd window with three voting members"
-            : _redisSelected ? "Open the Native Redis experiment"
-            : _zooKeeperSelected ? "Open the Native ZooKeeper experiment" : "Open the Task Scheduling preview with these settings");
+        TaskTemplatePanel.IsVisible = _selectedTemplate == DockerTemplate.TaskScheduling;
+        EtcdTemplatePanel.IsVisible = _selectedTemplate == DockerTemplate.Etcd;
+        RedisTemplatePanel.IsVisible = _selectedTemplate == DockerTemplate.Redis;
+        ZooKeeperTemplatePanel.IsVisible = _selectedTemplate == DockerTemplate.ZooKeeper;
+        KafkaTemplatePanel.IsVisible = _selectedTemplate == DockerTemplate.Kafka;
+        var (previewContent, tip) = _selectedTemplate switch
+        {
+            DockerTemplate.Etcd => ("Open etcd window…", "Open the Native etcd window with three voting members"),
+            DockerTemplate.Redis => ("Open Redis window…", "Open the Native Redis experiment"),
+            DockerTemplate.ZooKeeper => ("Open ZooKeeper window…", "Open the Native ZooKeeper experiment"),
+            DockerTemplate.Kafka => ("Open Kafka window…", "Open the Native Kafka experiment with three KRaft brokers"),
+            _ => ("Open preview…", "Open the Task Scheduling preview with these settings")
+        };
+        Preview.Content = previewContent;
+        ToolTip.SetTip(Preview, tip);
     }
 
     private void UpdateSummary()
     {
-        if (_etcdSelected || _redisSelected || _zooKeeperSelected)
+        if (_selectedTemplate != DockerTemplate.TaskScheduling)
         {
             Preview.IsEnabled = true;
             Notice.Text = string.Empty;
@@ -138,19 +146,24 @@ public partial class DockerLabWindow : Window
 
     private async void OnOpenPreview(object? sender, RoutedEventArgs e)
     {
-        if (_etcdSelected)
+        if (_selectedTemplate == DockerTemplate.Etcd)
         {
             await new EtcdWindow().ShowDialog(this);
             return;
         }
-        if (_redisSelected)
+        if (_selectedTemplate == DockerTemplate.Redis)
         {
             await new ClusterLabWindow(new WUWAScope.Docker.RedisLab(), "redis-primary-replicas-v1", ClusterLabPresentation.Redis).ShowDialog(this);
             return;
         }
-        if (_zooKeeperSelected)
+        if (_selectedTemplate == DockerTemplate.ZooKeeper)
         {
             await new ClusterLabWindow(new WUWAScope.Docker.ZooKeeperLab(), "zookeeper-quorum-znode-v1", ClusterLabPresentation.ZooKeeper).ShowDialog(this);
+            return;
+        }
+        if (_selectedTemplate == DockerTemplate.Kafka)
+        {
+            await new ClusterLabWindow(new WUWAScope.Docker.KafkaLab(), "kafka-kraft-isr-v1", ClusterLabPresentation.Kafka).ShowDialog(this);
             return;
         }
 
