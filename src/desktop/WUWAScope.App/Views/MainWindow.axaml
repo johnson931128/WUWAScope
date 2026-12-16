@@ -102,6 +102,12 @@
         <!-- Right: Two Minimalist Panel Toggles -->
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
           <Button Classes="ghost"
+                  Content="Labs"
+                  FontSize="11.5"
+                  Foreground="{StaticResource MutedInkBrush}"
+                  Click="OnBackToLabsClicked"
+                  ToolTip.Tip="Return to the lab chooser" />
+          <Button Classes="ghost"
                   Content="Explorer"
                   FontSize="11.5"
                   Foreground="{StaticResource MutedInkBrush}"

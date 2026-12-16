@@ -23,7 +23,19 @@ ISimulationEngine → selected scenario engine
 | `tests/WUWAScope.App.Tests/` | ViewModel actions, navigation, filters and playback |
 | `tests/WUWAScope.Simulation.Tests/` | Event traces, failure handling and scenario rules |
 
-`App.axaml.cs` starts Task Scheduling. `MainWindow.axaml.cs` forwards input and frame timing. `MainWindowViewModel` reads `ScenarioCatalog.All`, creates Task Scheduling with the applied worker count and uses `ScenarioFactory.Create` for other scenarios. `TopologyDiagram` draws the current view. Task Scheduling's tree layout belongs to the desktop, independent of engine coordinates. A frame can advance the visual clock but cannot invent a state transition.
+`App.axaml.cs` hands startup to `LabLauncher`. `MainWindow.axaml.cs` forwards input and frame timing. `MainWindowViewModel` reads `ScenarioCatalog.All`, creates Task Scheduling with the applied worker count and uses `ScenarioFactory.Create` for other scenarios. `TopologyDiagram` draws the current view. Task Scheduling's tree layout belongs to the desktop, independent of engine coordinates. A frame can advance the visual clock but cannot invent a state transition.
+
+### Lab entry and windows
+
+`LabLaunchPlan.Parse` chooses the first window from the command line:
+
+- No arguments, or no recognized flags, opens `LabChooserWindow`: a compact white chooser with **Algorithm Lab** and **Docker Lab** as equal outlined cards.
+- `--lab algorithm` or any existing simulation flag (`--scenario`, `--open-node`, `--autoplay`, `--tab info`) opens the simulation workspace directly with those flags applied.
+- `--lab docker` opens `DockerLabWindow` directly. That path never creates `DiscreteEventSimulationEngine` or `MainWindowViewModel`.
+
+`DockerLabWindow` configures one to six connected workers and a 200–1500 ms base task time. It validates the connection checkboxes and passes the worker numbers and duration to the existing `TeachingWindow` dialog when the user opens the preview. The deployed worker uses that duration as a fixed `Task.Delay`, without simulated jitter. Closing the preview returns to `DockerLabWindow`; closing Algorithm Lab's draft preview returns to the workspace. The **Labs** and **Back to labs** buttons return to the chooser.
+
+`LabLauncher` keeps the Algorithm Lab `MainWindowViewModel` and its engine alive after the window closes. Returning to Algorithm Lab from the chooser opens a new `MainWindow` over the same view model, preserving the current run, draft edits, navigation and selection. `MainWindow` detaches its view-model event handlers on close so reopening does not duplicate subscriptions. The direct `--lab docker` path never creates that view model. `LabLauncher` swaps `desktop.MainWindow` to the new window, shows it, and only then closes the previous window. This keeps the application lifetime from seeing zero windows during navigation and avoids hidden or orphaned windows. The launcher does not manage run cleanup; `TeachingWindow` keeps its existing closing behavior.
 
 ### Task Scheduling design v2
 
@@ -53,7 +65,7 @@ The editor accepts one to six workers. The v1 reader turns `workerCount` into se
 
 ## Proposed platform boundaries
 
-The desktop should offer two entry points. Algorithm Lab drives a simulation clock. Docker Lab starts directly from a deployable template and sends commands to a run controller. Both can reuse the diagram and inspector, but Docker Lab must derive node state from service and container observations. Keep container lifecycle, service readiness and a peer's view of health separate. A change of view must never send a command to the running system.
+The desktop now offers two entry points through the lab chooser. Algorithm Lab drives a simulation clock. Docker Lab starts from the Task Scheduling setup without creating a simulation and sends commands to a run controller; a live per-node lab is still planned. Both can reuse the diagram and inspector, but Docker Lab must derive node state from service and container observations. Keep container lifecycle, service readiness and a peer's view of health separate. A change of view must never send a command to the running system.
 
 These are responsibilities, not a list of existing projects. Introduce them as the first experiment needs them.
 

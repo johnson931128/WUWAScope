@@ -1,0 +1,93 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="WUWAScope.App.Views.LabChooserWindow"
+        Title="WUWAScope — Choose a lab"
+        Width="720" Height="340"
+        MinWidth="620" MinHeight="320"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        Background="White">
+  <Window.Styles>
+    <Style Selector="Button.lab-card">
+      <Setter Property="Background" Value="#FFFFFF" />
+      <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+      <Setter Property="BorderBrush" Value="#CBD5E1" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="18" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Top" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.lab-card:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#F8FAFC" />
+      <Setter Property="BorderBrush" Value="#64748B" />
+    </Style>
+    <Style Selector="Button.lab-card:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="#F1F5F9" />
+      <Setter Property="BorderBrush" Value="#334155" />
+    </Style>
+    <Style Selector="Button.lab-card:focus /template/ ContentPresenter">
+      <Setter Property="BorderBrush" Value="#1D4ED8" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <Style Selector="TextBlock.card-title">
+      <Setter Property="FontSize" Value="17" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.card-body">
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="LineHeight" Value="19" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{StaticResource MutedInkBrush}" />
+    </Style>
+    <Style Selector="TextBlock.card-meta">
+      <Setter Property="FontSize" Value="10.5" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Foreground" Value="#475569" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.card-action">
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="#1D4ED8" />
+    </Style>
+  </Window.Styles>
+
+  <Grid Margin="28,24" RowDefinitions="Auto,*" RowSpacing="16">
+    <StackPanel Spacing="4">
+      <TextBlock Text="WUWAScope" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource MutedInkBrush}" />
+      <TextBlock Text="Choose a lab" FontSize="22" FontWeight="SemiBold" />
+      <TextBlock Text="Two ways to explore distributed systems. Switch labs at any time."
+                 FontSize="12.5" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
+    </StackPanel>
+
+    <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="14">
+      <Button Grid.Column="0" Classes="lab-card" Click="OnAlgorithmLab"
+              AutomationProperties.Name="Open Algorithm Lab"
+              ToolTip.Tip="Open the simulated Algorithm Lab workspace">
+        <StackPanel Spacing="7">
+          <TextBlock Classes="card-title" Text="Algorithm Lab" />
+          <TextBlock Classes="card-body"
+                     Text="Run a simulated algorithm. Pause, step and inspect decisions, messages and node state in simulated time." />
+          <TextBlock Classes="card-meta" Text="SIMULATED  ·  NO DOCKER NEEDED" />
+          <TextBlock Classes="card-action" Text="Open Algorithm Lab  →" Margin="0,6,0,0" />
+        </StackPanel>
+      </Button>
+
+      <Button Grid.Column="1" Classes="lab-card" Click="OnDockerLab"
+              AutomationProperties.Name="Open Docker Lab"
+              ToolTip.Tip="Configure Task Scheduling for local Docker deployment">
+        <StackPanel Spacing="7">
+          <TextBlock Classes="card-title" Text="Docker Lab" />
+          <TextBlock Classes="card-body"
+                     Text="Configure connected workers and task time for Task Scheduling, then deploy separate services locally and check the live preview." />
+          <TextBlock Classes="card-meta" Text="LIVE  ·  DOCKER REQUIRED" />
+          <TextBlock Classes="card-action" Text="Configure Docker Lab  →" Margin="0,6,0,0" />
+        </StackPanel>
+      </Button>
+    </Grid>
+  </Grid>
+</Window>

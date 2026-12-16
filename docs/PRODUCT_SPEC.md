@@ -2,7 +2,7 @@
 
 **Product:** One desktop application with two primary workflows: demonstrating distributed algorithms and operating distributed systems deployed in Docker.
 
-**Delivery status:** The desktop workspace runs [11 simulations](../README.md#simulation-catalog). Task Scheduling supports worker placement, links, timing, design files and a local Teaching Docker preview with recorded events and a single-acceptance check. General graph editing, native Docker systems and full experiment reports are planned. See [Architecture](ARCHITECTURE.md) for implementation boundaries.
+**Delivery status:** The desktop workspace runs [11 simulations](../README.md#simulation-catalog). A lab chooser offers **Algorithm Lab** and **Docker Lab** as equal entries. Docker Lab configures connected Task Scheduling workers and task time, then opens the existing Teaching Docker preview with recorded events and a single-acceptance check. Task Scheduling also supports worker placement, links, timing and design files in Algorithm Lab. General graph editing, a live per-node Docker canvas, native Docker systems and full experiment reports are planned. See [Architecture](ARCHITECTURE.md) for implementation boundaries.
 
 ## 1. Who uses it and why
 
@@ -15,11 +15,11 @@
 | Canvas | Show simulated state, local decisions and messages in simulated time. | Show the deployed nodes, their reported state, current work and observed communication. |
 | Controls | Play, pause, step, adjust speed and reset. | Deploy, send work, select a node for supported operations, inspect the result and clean up the run. |
 
-Both workflows should be accessible directly. Entering Docker Lab must not require starting a simulation. Teaching Docker and Native Docker are deployment choices within Docker Lab. Recording, verification and review support both workflows.
+Both workflows are accessible directly. Entering Docker Lab does not start a simulation. Teaching Docker and Native Docker are deployment choices within Docker Lab. Recording, verification and review support both workflows.
 
 For example, selecting a worker in the live diagram should show its container state alongside the coordinator's view of it. After a crash, the container can be stopped while the coordinator still considers the worker healthy. Show both observations and their times. Mark unavailable observations as unknown. The event log explains the transition.
 
-The current Docker preview opens from the Task Scheduling draft and reports coordinator events in a separate window. Direct entry and live per-node canvas controls are the next UI step.
+Today the chooser opens Docker Lab directly with a setup step for one to six connected workers and a 200–1500 ms task time, then opens the Task Scheduling preview window. The preview can also still be opened from the Task Scheduling draft in Algorithm Lab. Returning to Algorithm Lab from the chooser in the same session preserves its simulation run, draft edits, navigation and selection. A live per-node canvas with controls in Docker Lab is the next UI step; the current preview reports coordinator events in a separate window.
 
 ### Users
 
@@ -158,7 +158,7 @@ Keep the visual language consistent across stages: white workspace, thin dark ou
 
 Use the [worker failure experiment](#5-first-end-to-end-experiment-worker-failure) to judge the first live workspace. The current preview already runs the services. The next step is to let a user understand and operate them from the diagram.
 
-1. Enter **Docker Lab** directly, choose **Task Scheduling**, configure two or more workers and deploy. If Docker is unavailable, explain how to start it and keep Algorithm Lab accessible.
+1. Enter **Docker Lab** directly (available now through the lab chooser or `--lab docker`), configure Task Scheduling with one to six connected workers and 200–1500 ms task time, and choose **Open preview…**. More deployable templates are planned. If Docker is unavailable, explain how to start it and keep Algorithm Lab accessible.
 2. Show the run ID, runtime and deployed instances. Select a worker to see its container state, registration with the coordinator, current assignment if known, and the source and age of each observation.
 3. Submit a job through the client. Select the busy worker and request a crash. Record the request, Docker's result, the coordinator's timeout and the next assignment separately. If the job finished first, say so.
 4. Restart the same worker. Show when its process starts and when it registers again. If observation stops, mark the last report as stale rather than declaring the worker offline.

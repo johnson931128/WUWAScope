@@ -17,6 +17,23 @@ public partial class MainWindow : Window
     private MainWindowViewModel? _attachedViewModel;
     private string? _lastScenarioId;
 
+    /// <summary>Set by the launcher to return to the lab chooser. Null keeps the window standalone.</summary>
+    public Action? BackToLabsRequested { get; init; }
+
+    private void OnBackToLabsClicked(object? sender, RoutedEventArgs e)
+    {
+        PauseIfPlaying();
+        BackToLabsRequested?.Invoke();
+    }
+
+    private void PauseIfPlaying()
+    {
+        if (DataContext is MainWindowViewModel { IsPlaying: true } vm)
+        {
+            vm.PauseSimulation();
+        }
+    }
+
     private async void OpenTeachingRun(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel { CanEditDesign: true } vm) return;
@@ -100,8 +117,14 @@ public partial class MainWindow : Window
         _playbackTimer.Tick += OnPlaybackTick;
         _playbackTimer.Start();
 
-        Closed += (_, _) => _playbackTimer.Stop();
+        Closed += (_, _) =>
+        {
+            _playbackTimer.Stop();
+            DetachViewModel();
+        };
     }
+
+    private void OnLayoutResetRequested() => TopologyCanvas.ResetCustomLayout();
 
     private void AttachViewModel(MainWindowViewModel vm)
     {
@@ -110,15 +133,24 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (_attachedViewModel is not null)
-        {
-            _attachedViewModel.PropertyChanged -= OnViewModelPropertyChanged;
-        }
+        DetachViewModel();
 
         _attachedViewModel = vm;
         _lastScenarioId = vm.CurrentState.ScenarioId;
         vm.PropertyChanged += OnViewModelPropertyChanged;
-        vm.LayoutResetRequested += () => TopologyCanvas.ResetCustomLayout();
+        vm.LayoutResetRequested += OnLayoutResetRequested;
+    }
+
+    private void DetachViewModel()
+    {
+        if (_attachedViewModel is null)
+        {
+            return;
+        }
+
+        _attachedViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        _attachedViewModel.LayoutResetRequested -= OnLayoutResetRequested;
+        _attachedViewModel = null;
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)

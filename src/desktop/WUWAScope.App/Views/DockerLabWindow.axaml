@@ -1,0 +1,73 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="WUWAScope.App.Views.DockerLabWindow"
+        Title="Docker Lab — Task Scheduling"
+        Width="620" Height="580"
+        MinWidth="540" MinHeight="500"
+        WindowStartupLocation="CenterScreen"
+        Background="White">
+  <Grid Margin="26,22" RowDefinitions="Auto,Auto,Auto,*,Auto,Auto" RowSpacing="14">
+    <StackPanel Spacing="4">
+      <TextBlock Text="DOCKER LAB" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource MutedInkBrush}" />
+      <TextBlock Text="Task Scheduling" FontSize="21" FontWeight="SemiBold" TextWrapping="Wrap" />
+      <TextBlock Text="Choose connected workers and task time, then open the preview to deploy locally."
+                 FontSize="12.5" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
+    </StackPanel>
+
+    <Border Grid.Row="1" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="16,14">
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="Connected workers" FontSize="13" FontWeight="SemiBold" />
+            <TextBlock Text="One to six workers. Deploy at least two to observe reassignment after a crash."
+                       FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
+          </StackPanel>
+          <NumericUpDown Grid.Column="1" x:Name="WorkerCount"
+                         Minimum="1" Maximum="6" Increment="1" Value="3" FormatString="0"
+                         Width="112" Margin="12,0,0,0" VerticalAlignment="Center"
+                         AutomationProperties.Name="Connected worker count"
+                         ToolTip.Tip="Number of workers to deploy (1 to 6)" />
+        </Grid>
+
+        <StackPanel x:Name="WorkerList" Spacing="2" />
+
+        <Border Height="1" Background="#E2E8F0" Margin="0,2" />
+
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="Task time (ms)" FontSize="13" FontWeight="SemiBold" />
+            <TextBlock Text="How long T1 runs in the deployed services, from 200 to 1500 ms."
+                       FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
+          </StackPanel>
+          <NumericUpDown Grid.Column="1" x:Name="TaskTime"
+                         Minimum="200" Maximum="1500" Increment="50" Value="650" FormatString="0"
+                         Width="112" Margin="12,0,0,0" VerticalAlignment="Center"
+                         AutomationProperties.Name="Task time in milliseconds"
+                         ToolTip.Tip="Base task duration (200 to 1500 ms)" />
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <Border Grid.Row="2" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="12,10">
+      <StackPanel Spacing="4">
+        <TextBlock x:Name="Summary" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBlock Text="Docker Desktop with Linux containers is required. In the preview you can deploy locally, submit jobs, submit a job and crash its worker, restart a worker, open a recording and clean up this run."
+                   FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
+      </StackPanel>
+    </Border>
+
+    <TextBlock Grid.Row="3" x:Name="Notice" Foreground="#9A5B13" FontSize="12"
+               TextWrapping="Wrap" VerticalAlignment="Top" />
+
+    <DockPanel Grid.Row="5">
+      <Button DockPanel.Dock="Right" Classes="pill-primary" x:Name="Preview"
+              Content="Open preview…"
+              Click="OnOpenPreview"
+              ToolTip.Tip="Open the Task Scheduling preview with these settings" />
+      <Button Classes="ghost" Content="← Back to labs"
+              Click="OnBackToLabs"
+              HorizontalAlignment="Left"
+              ToolTip.Tip="Return to the lab chooser" />
+    </DockPanel>
+  </Grid>
+</Window>
