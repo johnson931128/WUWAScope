@@ -18,6 +18,7 @@ public partial class DockerLabWindow : Window
     private readonly InterruptedRunsViewModel _recovery;
     private bool _syncingRunList;
     private bool _etcdSelected;
+    private bool _redisSelected;
 
     public DockerLabWindow()
     {
@@ -34,6 +35,7 @@ public partial class DockerLabWindow : Window
         TaskTime.ValueChanged += (_, _) => UpdateSummary();
         TaskTemplateChoice.IsCheckedChanged += OnTemplateChanged;
         EtcdTemplateChoice.IsCheckedChanged += OnTemplateChanged;
+        RedisTemplateChoice.IsCheckedChanged += OnTemplateChanged;
         RebuildWorkers();
         UpdateTemplateView();
         UpdateSummary();
@@ -86,9 +88,11 @@ public partial class DockerLabWindow : Window
 
     private void OnTemplateChanged(object? sender, RoutedEventArgs e)
     {
-        var selected = EtcdTemplateChoice.IsChecked == true;
-        if (selected == _etcdSelected) return;
-        _etcdSelected = selected;
+        var selectedEtcd = EtcdTemplateChoice.IsChecked == true;
+        var selectedRedis = RedisTemplateChoice.IsChecked == true;
+        if (selectedEtcd == _etcdSelected && selectedRedis == _redisSelected) return;
+        _redisSelected = selectedRedis;
+        _etcdSelected = selectedEtcd;
         Notice.Text = string.Empty;
         UpdateTemplateView();
         UpdateSummary();
@@ -96,17 +100,18 @@ public partial class DockerLabWindow : Window
 
     private void UpdateTemplateView()
     {
-        TaskTemplatePanel.IsVisible = !_etcdSelected;
+        TaskTemplatePanel.IsVisible = !_etcdSelected && !_redisSelected;
         EtcdTemplatePanel.IsVisible = _etcdSelected;
-        Preview.Content = _etcdSelected ? "Open etcd window…" : "Open preview…";
+        RedisTemplatePanel.IsVisible = _redisSelected;
+        Preview.Content = _etcdSelected ? "Open etcd window…" : _redisSelected ? "Open Redis window…" : "Open preview…";
         ToolTip.SetTip(Preview, _etcdSelected
             ? "Open the Native etcd window with three voting members"
-            : "Open the Task Scheduling preview with these settings");
+            : _redisSelected ? "Open the Native Redis experiment" : "Open the Task Scheduling preview with these settings");
     }
 
     private void UpdateSummary()
     {
-        if (_etcdSelected)
+        if (_etcdSelected || _redisSelected)
         {
             Preview.IsEnabled = true;
             Notice.Text = string.Empty;
@@ -130,6 +135,11 @@ public partial class DockerLabWindow : Window
         if (_etcdSelected)
         {
             await new EtcdWindow().ShowDialog(this);
+            return;
+        }
+        if (_redisSelected)
+        {
+            await new ClusterLabWindow(new WUWAScope.Docker.RedisLab(), "redis-primary-replicas-v1").ShowDialog(this);
             return;
         }
 

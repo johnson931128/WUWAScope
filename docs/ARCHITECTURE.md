@@ -18,7 +18,7 @@ ISimulationEngine → selected scenario engine
 | --- | --- |
 | `src/desktop/WUWAScope.App/` | Avalonia startup, commands, presentation and drawing |
 | `src/runtimes/WUWAScope.Simulation/` | Pure C# models, scenario catalog, factory and engines |
-| `src/runtimes/WUWAScope.Docker/` | Reusable Compose run lifecycle, Task Scheduling and etcd service adapters, coordinator and etcd observations, interrupted-run recovery and recording checks |
+| `src/runtimes/WUWAScope.Docker/` | Reusable Compose run lifecycle, Task Scheduling, etcd and Redis adapters, observations, interrupted-run recovery and recording checks |
 | `systems/task-scheduling/` | One .NET image with separate client, coordinator and worker processes |
 | `tests/WUWAScope.App.Tests/` | ViewModel actions, navigation, filters and playback |
 | `tests/WUWAScope.Simulation.Tests/` | Event traces, failure handling and scenario rules |
@@ -33,7 +33,7 @@ ISimulationEngine → selected scenario engine
 - `--lab algorithm` or any existing simulation flag (`--scenario`, `--open-node`, `--autoplay`, `--tab info`) opens the simulation workspace directly with those flags applied.
 - `--lab docker` opens `DockerLabWindow` directly. That path never creates `DiscreteEventSimulationEngine` or `MainWindowViewModel`.
 
-`DockerLabWindow` offers **Teaching Task Scheduling** and **Native etcd** as two radio-card template choices. Only the selected template's setup panel is visible. Teaching Task Scheduling configures one to six connected workers and a 200–1500 ms base task time; it validates the connection checkboxes and passes the worker numbers and duration to the existing `TeachingWindow` dialog when the user chooses **Open preview…**. The deployed worker uses that duration as a fixed `Task.Delay`, without simulated jitter. Native etcd shows a fixed description of the three-member template and opens a new `EtcdWindow` dialog with **Open etcd window…**. Closing either dialog returns to `DockerLabWindow`; closing Algorithm Lab's draft preview returns to the workspace. The **Labs** and **Back to labs** buttons return to the chooser.
+`DockerLabWindow` offers Teaching Task Scheduling, Native etcd and Native Redis through compact wrapping radio options. Only the selected setup panel is visible. Teaching Task Scheduling configures workers and task time; etcd opens `EtcdWindow`; Redis opens the adapter-driven `ClusterLabWindow` with `RedisLab`. The shared cluster window provides selectable outlined nodes, independent Docker/role display, observation refresh, action logging, evidence saving and cleanup. Its Redis check verifies the value written while the selected replica was stopped against a post-restart read; it does not claim durable persistence or automatic promotion. The same window is intended for later adapters implementing `IClusterLab`.
 
 The same `DockerLabWindow` has an **Interrupted runs** panel backed by `InterruptedRunsViewModel` and `RunRecovery`. It lists locally discovered interrupted run IDs from both templates, inspects the selected ID, shows that run's actual container states and requests explicit confirmation before cleaning up only that run. Selecting another run cancels an in-flight inspection and ignores its late result; selection and refresh are ignored while cleanup is active. Inspection and cleanup expose a cancel action. Closing the window cancels pending work and never starts cleanup automatically. Active runs are not listed. Recovery never removes teaching recordings or etcd evidence.
 
@@ -80,6 +80,12 @@ The guided model requires a deployment where three voting members report one clu
 The client check becomes available when a new leader is observed. It reads the baseline key, writes a second value different from the baseline and reads it back, recording each result in the log; mismatches or failed requests are **Failed**, cancellations/timeouts are **Inconclusive**. The rejoin check becomes available after a terminal client check and restarts the stopped member. The catch-up target is the highest revision observed in the run before the restart. Rejoin **Passed** requires the restarted member to report its original member ID, the expected cluster ID and a revision at least that target within 30 seconds; a different ID or cluster ID, or no catch-up by the deadline under continuous observation, is **Failed**, while a failed/cancelled restart or a global observation gap is **Inconclusive**. Each check stores its reason and event references. `MarkRunEnded` turns unfinished checks **Inconclusive** when cleanup starts or the window is left without cleanup, and marks the live observation stale.
 
 Evidence is saved as JSON to `%LOCALAPPDATA%\WUWAScope\etcd-evidence\<run-id>.json`, separate from teaching recordings under `%LOCALAPPDATA%\WUWAScope\recordings`. `Persist` writes the document atomically when an action has started and on demand from **Save evidence**; it includes the run header, baseline/second values and revisions, catch-up target, last observation, events and check results. Toolbar/closing cleanup uses `EtcdRun.CleanupAsync` with cancellation and a timeout; a failed or cancelled cleanup stays open with **Leave resources** and a retry path, leaving the run visible to `RunRecovery`. Closing cancels an in-flight operation first, waits for an observation, then attempts cleanup. Design/editor integration and replay for etcd are not implemented.
+
+### Native Redis cluster window
+
+`RedisLab` implements `IClusterLab` on `ComposeRun` with `redis-primary`, `redis-replica-1` and `redis-replica-2`, using `redis:8.6.10-alpine`. Redis `INFO replication` supplies `master`/`slave` role and replica-link details; Docker inspection independently supplies container state. `ClusterLabWindow` is shared UI: it does not assume Redis-specific service names or role values, and uses the adapter's `CanStop` to constrain the stop action. It polls observations, labels missing/failed/old reports unknown or stale, records timestamped action and observation lines with references, and stores evidence separately under `%LOCALAPPDATA%\WUWAScope\redis-evidence\`. Cleanup calls the adapter's cancellable `CleanupAsync`; window closing requests cleanup as well.
+
+The experiment compares the exact most recent successful primary write made while the selected replica is stopped with a read from that same replica after restart. A match is Passed for that observation; a mismatch is Failed. Missing prerequisites or a failed read are logged without a positive verdict. Redis replication is asynchronous and the template does not configure automatic promotion, Sentinel or Redis Cluster. A matching value is not a durability guarantee.
 
 ### Interrupted run recovery
 
@@ -146,9 +152,9 @@ For example, stopping an etcd container is a Docker operation. Writing a key and
 
 The three-member etcd experiment is implemented by `EtcdRun` and uses the JSON HTTP v3 API. For candidate images and further systems, pin a version and verify the required interfaces against it. Before extending the [implemented etcd experiment](PRODUCT_SPEC.md#first-native-system-three-member-etcd) or adding a system, start with the official [container guide](https://etcd.io/docs/v3.6/op-guide/container/), [cluster status guide](https://etcd.io/docs/v3.6/tasks/operator/how-to-check-cluster-status/) and [v3 API reference](https://etcd.io/docs/v3.6/dev-guide/api_reference_v3/). These are design references, not a tested compatibility claim.
 
-| Candidate (not implemented) | Interface to evaluate | First useful observation |
+| System | Interface or adapter status | First useful observation |
 | --- | --- | --- |
-| Redis (C) | Redis command protocol and `INFO` | Replication role and connection to the primary |
+| Redis (C) | Redis command protocol and `INFO`; implemented in `RedisLab` | Replication role and connection to the primary |
 | ZooKeeper (Java) | Client API and AdminServer | Session events and server state |
 | Kafka (JVM) | Admin API and Java management metrics | Partition leader and replicas in sync |
 | HDFS (Java) | WebHDFS and NameNode management metrics | File operation result and reported data nodes |

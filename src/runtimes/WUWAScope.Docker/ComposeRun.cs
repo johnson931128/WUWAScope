@@ -214,6 +214,15 @@ internal sealed class ComposeRun : IDisposable
     public Task SetServiceRunningAsync(string service, bool running, CancellationToken token) =>
         ComposeAsync(token, running ? "start" : "kill", RequireService(service));
 
+    public Task<string> ExecAsync(string service, CancellationToken token, params string[] command)
+    {
+        var metadata = _metadata ?? throw new InvalidOperationException("Deploy the run before executing a container command.");
+        return DockerCommand.ComposeExecAsync(metadata.Endpoint, Id, _composeFile, RequireService(service), token, command);
+    }
+
+    public static Task PullIfMissingAsync(string endpoint, string image, IProgress<string> progress, CancellationToken token) =>
+        DockerCommand.PullIfMissingAsync(endpoint, image, progress, token);
+
     public async Task<int> GetPublishedPortAsync(string service, int containerPort, CancellationToken token)
     {
         if (containerPort is < 1 or > 65535) throw new ArgumentOutOfRangeException(nameof(containerPort));

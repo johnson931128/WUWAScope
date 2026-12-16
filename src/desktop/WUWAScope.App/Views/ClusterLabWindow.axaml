@@ -1,0 +1,99 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="WUWAScope.App.Views.ClusterLabWindow"
+        Title="Native cluster · Docker"
+        Width="1080" Height="760" MinWidth="800" MinHeight="620"
+        WindowStartupLocation="CenterOwner" Background="White">
+  <Window.Styles>
+    <Style Selector="Button.node">
+      <Setter Property="Background" Value="White" />
+      <Setter Property="Foreground" Value="#1E2430" />
+      <Setter Property="BorderBrush" Value="#64748B" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="2" />
+      <Setter Property="Padding" Value="10,7" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.node:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#F8FAFC" />
+      <Setter Property="BorderBrush" Value="#334155" />
+    </Style>
+    <Style Selector="Button.node.selected">
+      <Setter Property="BorderBrush" Value="#111827" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <Style Selector="Button.node.selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="White" />
+      <Setter Property="BorderBrush" Value="#111827" />
+    </Style>
+  </Window.Styles>
+  <Grid Margin="18,14" RowDefinitions="Auto,*,Auto" RowSpacing="10">
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+        <Button x:Name="CancelOperation" Content="Cancel operation" IsVisible="False" Click="OnCancelOperation" />
+        <Button x:Name="Save" Content="Save evidence" Click="OnSave" />
+      </StackPanel>
+      <StackPanel Spacing="2">
+        <TextBlock x:Name="Heading" FontSize="20" FontWeight="SemiBold" />
+        <TextBlock x:Name="Identity" FontSize="11" Foreground="#475569" TextWrapping="Wrap" />
+      </StackPanel>
+    </DockPanel>
+
+    <Grid Grid.Row="1" ColumnDefinitions="*,300" ColumnSpacing="12">
+      <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="8">
+        <Border BorderBrush="#CBD5E1" BorderThickness="1" Padding="10,8">
+          <Grid RowDefinitions="Auto,160,Auto" RowSpacing="6">
+            <TextBlock Text="Cluster · select a node" FontWeight="SemiBold" />
+            <Grid Grid.Row="1" x:Name="Topology" MinHeight="210" RowDefinitions="Auto,34,Auto" IsHitTestVisible="True" />
+              <TextBlock Grid.Row="2" FontSize="10" Foreground="#475569" TextWrapping="Wrap"
+                       Text="Branches show configured primary-to-replica links, not packet traffic. Role is service-reported; container state is from Docker. Missing reports are unknown; old or failed observations are stale." />
+          </Grid>
+        </Border>
+        <Border Grid.Row="1" BorderBrush="#CBD5E1" BorderThickness="1" Padding="10,8">
+          <StackPanel Spacing="6">
+            <TextBlock Text="Actions" FontWeight="SemiBold" />
+            <WrapPanel>
+              <Button x:Name="Deploy" Content="Deploy locally" Click="OnDeploy" Margin="0,0,6,4" />
+              <TextBox x:Name="Value" Text="baseline-1" Watermark="Value to write" Width="150" Margin="0,0,6,4"
+                       AutomationProperties.Name="Value to write" />
+              <Button x:Name="Write" Content="Write to primary" Click="OnWrite" Margin="0,0,6,4" />
+              <Button x:Name="Read" Content="Read selected" Click="OnRead" Margin="0,0,6,4" />
+              <Button x:Name="Stop" Content="Stop selected replica" Click="OnStop" Margin="0,0,6,4" />
+              <Button x:Name="Restart" Content="Restart selected" Click="OnRestart" Margin="0,0,6,4" />
+              <Button x:Name="Verify" Content="Verify recovered replica" Click="OnVerify" Margin="0,0,6,4" />
+              <Button x:Name="Refresh" Content="Refresh observations" Click="OnRefresh" Margin="0,0,6,4" />
+            </WrapPanel>
+            <TextBlock x:Name="Instructions" FontSize="10.5" Foreground="#475569" TextWrapping="Wrap" />
+            <TextBlock x:Name="Notice" FontSize="11" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+        <Border Grid.Row="2" Grid.RowSpan="2" BorderBrush="#CBD5E1" BorderThickness="1" Padding="10,8">
+          <Grid RowDefinitions="Auto,*" RowSpacing="4">
+            <TextBlock Text="Recent actions and observed evidence · UTC · event references" FontSize="11" FontWeight="SemiBold" />
+            <Border Grid.Row="1" BorderBrush="#E2E8F0" BorderThickness="1" Padding="6">
+              <ScrollViewer x:Name="LogScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <SelectableTextBlock x:Name="Log" FontSize="10" TextWrapping="Wrap" />
+              </ScrollViewer>
+            </Border>
+          </Grid>
+        </Border>
+      </Grid>
+      <Border Grid.Column="1" BorderBrush="#CBD5E1" BorderThickness="1" Padding="11,9">
+        <StackPanel Spacing="7">
+          <TextBlock Text="Selected node" FontWeight="SemiBold" />
+          <TextBlock x:Name="Detail" FontSize="11.5" TextWrapping="Wrap" />
+          <Border Height="1" Background="#E2E8F0" />
+          <TextBlock x:Name="Verdict" FontSize="11.5" FontWeight="SemiBold" TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+    </Grid>
+    <DockPanel Grid.Row="2">
+      <Button DockPanel.Dock="Right" x:Name="Cleanup" Classes="pill-primary" Content="Stop &amp; clean up"
+              Click="OnCleanup" ToolTip.Tip="Remove only this run's Docker resources." />
+      <TextBlock Text="Closing cancels active work, then attempts run-scoped cleanup. Saved evidence is kept."
+                 FontSize="10" Foreground="#475569" VerticalAlignment="Center" />
+    </DockPanel>
+  </Grid>
+</Window>

@@ -71,6 +71,8 @@ internal static class DockerCommand
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
+        start.StandardOutputEncoding = System.Text.Encoding.UTF8;
+        start.StandardErrorEncoding = System.Text.Encoding.UTF8;
         if (useDesktop)
         {
             var directory = Path.GetDirectoryName(desktop)!;
@@ -98,6 +100,27 @@ internal static class DockerCommand
             throw;
         }
         return new CommandResult(process.ExitCode, await stdout, await stderr);
+    }
+
+    public static async Task PullIfMissingAsync(string endpoint, string image, IProgress<string> progress, CancellationToken token)
+    {
+        var inspect = await RunResultAsync(token, endpoint, "image", "inspect", "--format", "{{.Id}}", image);
+        if (inspect.ExitCode == 0) return;
+        progress.Report($"Pulling {image}…");
+        await RunAsync(token, endpoint, "pull", image);
+    }
+
+    public static async Task<string> ComposeExecAsync(string endpoint, string project, string composeFile,
+        string service, CancellationToken token, params string[] command)
+    {
+        if (command.Length == 0 || command.Any(string.IsNullOrWhiteSpace))
+            throw new ArgumentException("A fixed container command is required.", nameof(command));
+        var result = await RunResultAsync(token, endpoint, ["compose", "-p", project, "-f", composeFile,
+            "exec", "-T", service, .. command]);
+        if (result.ExitCode != 0)
+            throw new InvalidOperationException(result.Error.Trim() is { Length: > 0 } error
+                ? (error.Length > 450 ? error[^450..] : error) : "Docker command failed.");
+        return result.Output;
     }
 }
 
@@ -148,6 +171,9 @@ internal static class DockerProject
         foreach (var network in await FindProjectResourcesAsync(endpoint, "network", project, token))
             await DockerCommand.RunAsync(token, endpoint, "network", "rm", network);
 
+        foreach (var volume in await FindProjectVolumesAsync(endpoint, project, token))
+            await DockerCommand.RunAsync(token, endpoint, "volume", "rm", volume);
+
         foreach (var image in metadata.OwnedImages)
         {
             if (await ImageExistsAsync(endpoint, image, token))
@@ -156,14 +182,16 @@ internal static class DockerProject
 
         var remainingContainers = await FindProjectResourcesAsync(endpoint, "container", project, token);
         var remainingNetworks = await FindProjectResourcesAsync(endpoint, "network", project, token);
+        var remainingVolumes = await FindProjectVolumesAsync(endpoint, project, token);
         var remainingImages = new List<string>();
         foreach (var image in metadata.OwnedImages)
         {
             if (await ImageExistsAsync(endpoint, image, token)) remainingImages.Add(image);
         }
-        if (remainingContainers.Count > 0 || remainingNetworks.Count > 0 || remainingImages.Count > 0)
+        if (remainingContainers.Count > 0 || remainingNetworks.Count > 0 ||
+            remainingVolumes.Count > 0 || remainingImages.Count > 0)
             throw new InvalidOperationException(
-                $"Cleanup left containers [{string.Join(", ", remainingContainers)}], networks [{string.Join(", ", remainingNetworks)}], images [{string.Join(", ", remainingImages)}].");
+                $"Cleanup left containers [{string.Join(", ", remainingContainers)}], networks [{string.Join(", ", remainingNetworks)}], volumes [{string.Join(", ", remainingVolumes)}], images [{string.Join(", ", remainingImages)}].");
     }
 
     private static async Task<bool> ImageExistsAsync(string endpoint, string image, CancellationToken token)
@@ -195,5 +223,24 @@ internal static class DockerProject
                 result.Add(id);
         }
         return result;
+    }
+
+    private static async Task<List<string>> FindProjectVolumesAsync(string endpoint, string projectId, CancellationToken token)
+    {
+        var filter = $"label=com.docker.compose.project={projectId}";
+        var output = await DockerCommand.RunAsync(token, endpoint, "volume", "ls", "-q", "--filter", filter);
+        var volumes = new List<string>();
+        foreach (var raw in output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var volume = raw.Trim();
+            if (volume.Length is 0 or > 255 ||
+                volume.Any(c => !(char.IsAsciiLetterOrDigit(c) || c is '_' or '.' or '-')))
+                throw new InvalidDataException($"Unexpected volume name for run {projectId}.");
+            var label = await DockerCommand.RunAsync(token, endpoint, "volume", "inspect", "--format",
+                "{{index .Labels \"com.docker.compose.project\"}}", volume);
+            if (string.Equals(label.Trim(), projectId, StringComparison.Ordinal))
+                volumes.Add(volume);
+        }
+        return volumes;
     }
 }
