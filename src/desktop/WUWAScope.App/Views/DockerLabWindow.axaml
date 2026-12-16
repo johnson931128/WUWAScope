@@ -1,62 +1,123 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="WUWAScope.App.Views.DockerLabWindow"
-        Title="Docker Lab — Task Scheduling"
-        Width="680" Height="720"
-        MinWidth="560" MinHeight="560"
+        Title="Docker Lab"
+        Width="760" Height="820"
+        MinWidth="620" MinHeight="620"
         WindowStartupLocation="CenterScreen"
         Background="White">
   <Grid Margin="26,22" RowDefinitions="Auto,*,Auto" RowSpacing="14">
     <StackPanel Spacing="4">
       <TextBlock Text="DOCKER LAB" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource MutedInkBrush}" />
-      <TextBlock Text="Task Scheduling" FontSize="21" FontWeight="SemiBold" TextWrapping="Wrap" />
-      <TextBlock Text="Choose connected workers and task time, then open the preview to deploy locally."
+      <TextBlock Text="Choose an experiment template" FontSize="21" FontWeight="SemiBold" TextWrapping="Wrap" />
+      <TextBlock Text="Choose a template, then open its window."
                  FontSize="12.5" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
     </StackPanel>
 
     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Spacing="14" Margin="0,0,4,0">
-        <Border BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="16,14">
-          <StackPanel Spacing="10">
-            <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="2" VerticalAlignment="Center">
-                <TextBlock Text="Connected workers" FontSize="13" FontWeight="SemiBold" />
-                <TextBlock Text="One to six workers. Deploy at least two to observe reassignment after a crash."
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+          <Border BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="12,10" Background="White">
+            <RadioButton x:Name="TaskTemplateChoice" GroupName="DockerTemplate" IsChecked="True"
+                         VerticalAlignment="Top"
+                         AutomationProperties.Name="Teaching Task Scheduling template"
+                         ToolTip.Tip="Instrumented Task Scheduling services for the crash-and-requeue preview">
+              <StackPanel Spacing="3">
+                <TextBlock Text="Teaching Task Scheduling" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Text="Instrumented client, coordinator and workers. Choose connected workers and task time, then open the live preview."
                            FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
               </StackPanel>
-              <NumericUpDown Grid.Column="1" x:Name="WorkerCount"
-                             Minimum="1" Maximum="6" Increment="1" Value="3" FormatString="0"
-                             Width="112" Margin="12,0,0,0" VerticalAlignment="Center"
-                             AutomationProperties.Name="Connected worker count"
-                             ToolTip.Tip="Number of workers to deploy (1 to 6)" />
-            </Grid>
-
-            <StackPanel x:Name="WorkerList" Spacing="2" />
-
-            <Border Height="1" Background="#E2E8F0" Margin="0,2" />
-
-            <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="2" VerticalAlignment="Center">
-                <TextBlock Text="Task time (ms)" FontSize="13" FontWeight="SemiBold" />
-                <TextBlock Text="How long T1 runs in the deployed services, from 200 to 1500 ms."
+            </RadioButton>
+          </Border>
+          <Border Grid.Column="1" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="12,10" Background="White">
+            <RadioButton x:Name="EtcdTemplateChoice" GroupName="DockerTemplate"
+                         VerticalAlignment="Top"
+                         AutomationProperties.Name="Native etcd template"
+                         ToolTip.Tip="Three real etcd voting members. Stop the current leader, check client operations and restart the same member.">
+              <StackPanel Spacing="3">
+                <TextBlock Text="Native etcd" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Text="Three real etcd members using the v3 API. Stop the reported leader, check leader change, client requests and rejoin."
                            FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
               </StackPanel>
-              <NumericUpDown Grid.Column="1" x:Name="TaskTime"
-                             Minimum="200" Maximum="1500" Increment="50" Value="650" FormatString="0"
-                             Width="112" Margin="12,0,0,0" VerticalAlignment="Center"
-                             AutomationProperties.Name="Task time in milliseconds"
-                             ToolTip.Tip="Base task duration (200 to 1500 ms)" />
-            </Grid>
-          </StackPanel>
-        </Border>
+            </RadioButton>
+          </Border>
+        </Grid>
 
-        <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="12,10">
-          <StackPanel Spacing="4">
-            <TextBlock x:Name="Summary" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" />
-            <TextBlock Text="Docker Desktop with Linux containers is required. In the preview you can deploy locally, submit jobs, submit a job and crash its worker, restart a worker, open a recording and clean up this run."
-                       FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
-          </StackPanel>
-        </Border>
+        <StackPanel x:Name="TaskTemplatePanel" Spacing="14">
+          <Border BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="16,14">
+            <StackPanel Spacing="10">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                  <TextBlock Text="Connected workers" FontSize="13" FontWeight="SemiBold" />
+                  <TextBlock Text="One to six workers. Deploy at least two to observe reassignment after a crash."
+                             FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
+                </StackPanel>
+                <NumericUpDown Grid.Column="1" x:Name="WorkerCount"
+                               Minimum="1" Maximum="6" Increment="1" Value="3" FormatString="0"
+                               Width="112" Margin="12,0,0,0" VerticalAlignment="Center"
+                               AutomationProperties.Name="Connected worker count"
+                               ToolTip.Tip="Number of workers to deploy (1 to 6)" />
+              </Grid>
+
+              <StackPanel x:Name="WorkerList" Spacing="2" />
+
+              <Border Height="1" Background="#E2E8F0" Margin="0,2" />
+
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                  <TextBlock Text="Task time (ms)" FontSize="13" FontWeight="SemiBold" />
+                  <TextBlock Text="How long T1 runs in the deployed services, from 200 to 1500 ms."
+                             FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
+                </StackPanel>
+                <NumericUpDown Grid.Column="1" x:Name="TaskTime"
+                               Minimum="200" Maximum="1500" Increment="50" Value="650" FormatString="0"
+                               Width="112" Margin="12,0,0,0" VerticalAlignment="Center"
+                               AutomationProperties.Name="Task time in milliseconds"
+                               ToolTip.Tip="Base task duration (200 to 1500 ms)" />
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="12,10">
+            <StackPanel Spacing="4">
+              <TextBlock x:Name="Summary" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" />
+              <TextBlock Text="Docker Desktop with Linux containers is required. In the preview you can deploy locally, submit jobs, submit a job and crash its worker, restart a worker, open a recording and clean up this run."
+                         FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel x:Name="EtcdTemplatePanel" Spacing="14" IsVisible="False">
+          <Border BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="16,14">
+            <StackPanel Spacing="8">
+              <TextBlock Text="Fixed template: three voting members" FontSize="13" FontWeight="SemiBold" />
+              <TextBlock Text="One local, run-scoped Docker Compose project with etcd-1, etcd-2 and etcd-3 using quay.io/coreos/etcd:v3.6.18. etcd chooses the leader; you do not deploy a permanent leader."
+                         FontSize="11.5" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
+              <Border Height="1" Background="#E2E8F0" Margin="0,2" />
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="4">
+                <TextBlock Text="Members" FontSize="11.5" Foreground="{StaticResource MutedInkBrush}" />
+                <TextBlock Grid.Column="1" Text="3 voting members (etcd-1, etcd-2, etcd-3) on local client ports" FontSize="11.5" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="1" Text="Run key" FontSize="11.5" Foreground="{StaticResource MutedInkBrush}" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="Unique to each run, /wuwascope/&lt;run-id&gt;/baseline, written through the v3 API" FontSize="11.5" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="2" Text="Observation" FontSize="11.5" Foreground="{StaticResource MutedInkBrush}" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="Each member's status and member list through its client port, read about once per second; a report older than 4 seconds or a failed read is shown as stale" FontSize="11.5" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="3" Text="Deadline" FontSize="11.5" Foreground="{StaticResource MutedInkBrush}" />
+                <TextBlock Grid.Row="3" Grid.Column="1" Text="Declared 30 seconds for a new leader after the stop and 30 seconds for the restarted member to catch up" FontSize="11.5" TextWrapping="Wrap" />
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="12,10">
+            <StackPanel Spacing="4">
+              <TextBlock FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap"
+                         Text="Guided native etcd experiment" />
+              <TextBlock FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}"
+                         Text="The window guides: deploy; write and read a baseline; stop the selected reported leader; wait for a new leader; verify the original value and a second write/read; restart the stopped member; verify the same member ID and catch-up by revision. Leadership change, client operations and rejoin are reported as separate checks with event references. Observation gaps, cancelled operations or a changed stop target produce Inconclusive, not Passed." />
+              <TextBlock FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}"
+                         Text="Evidence is saved as JSON under %LOCALAPPDATA%\WUWAScope\etcd-evidence\, separate from teaching recordings under %LOCALAPPDATA%\WUWAScope\recordings\. Docker Desktop with Linux containers is required. Closing the etcd window cleans up only that run's resources; saved evidence is kept." />
+            </StackPanel>
+          </Border>
+        </StackPanel>
 
         <TextBlock x:Name="Notice" Foreground="#9A5B13" FontSize="12"
                    TextWrapping="Wrap" />
@@ -66,7 +127,7 @@
             <Grid ColumnDefinitions="*,Auto">
               <StackPanel Spacing="2" VerticalAlignment="Center">
                 <TextBlock Text="Interrupted runs" FontSize="13" FontWeight="SemiBold" />
-                <TextBlock Text="Runs left behind when a preview stopped early or cleanup failed. Active runs are not listed. Saved recordings stay on this computer and are never removed here."
+                <TextBlock Text="Runs left behind after early exit or cleanup failure. Active runs are hidden; saved evidence is kept."
                            FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
               </StackPanel>
               <Button Grid.Column="1" x:Name="RefreshRuns" Classes="pill" Content="Refresh"
@@ -109,7 +170,7 @@
                   <WrapPanel>
                     <Button x:Name="ConfirmCleanup" Classes="pill-primary" Content="Clean up this run"
                             Click="OnConfirmCleanup" Margin="0,0,6,4"
-                            ToolTip.Tip="Remove only the selected run's containers, network and image" />
+                            ToolTip.Tip="Remove this run's containers and network, plus its private teaching image if any. The shared etcd image stays." />
                     <Button x:Name="CancelCleanup" Content="Keep run" Click="OnCancelCleanup"
                             Margin="0,0,6,4" />
                   </WrapPanel>

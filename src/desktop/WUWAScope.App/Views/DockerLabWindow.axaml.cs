@@ -17,6 +17,7 @@ public partial class DockerLabWindow : Window
     private readonly HashSet<int> _disconnected = [];
     private readonly InterruptedRunsViewModel _recovery;
     private bool _syncingRunList;
+    private bool _etcdSelected;
 
     public DockerLabWindow()
     {
@@ -31,7 +32,10 @@ public partial class DockerLabWindow : Window
             UpdateSummary();
         };
         TaskTime.ValueChanged += (_, _) => UpdateSummary();
+        TaskTemplateChoice.IsCheckedChanged += OnTemplateChanged;
+        EtcdTemplateChoice.IsCheckedChanged += OnTemplateChanged;
         RebuildWorkers();
+        UpdateTemplateView();
         UpdateSummary();
         _recovery.Refresh();
     }
@@ -80,8 +84,35 @@ public partial class DockerLabWindow : Window
         }
     }
 
+    private void OnTemplateChanged(object? sender, RoutedEventArgs e)
+    {
+        var selected = EtcdTemplateChoice.IsChecked == true;
+        if (selected == _etcdSelected) return;
+        _etcdSelected = selected;
+        Notice.Text = string.Empty;
+        UpdateTemplateView();
+        UpdateSummary();
+    }
+
+    private void UpdateTemplateView()
+    {
+        TaskTemplatePanel.IsVisible = !_etcdSelected;
+        EtcdTemplatePanel.IsVisible = _etcdSelected;
+        Preview.Content = _etcdSelected ? "Open etcd window…" : "Open preview…";
+        ToolTip.SetTip(Preview, _etcdSelected
+            ? "Open the Native etcd window with three voting members"
+            : "Open the Task Scheduling preview with these settings");
+    }
+
     private void UpdateSummary()
     {
+        if (_etcdSelected)
+        {
+            Preview.IsEnabled = true;
+            Notice.Text = string.Empty;
+            return;
+        }
+
         var connected = _disconnected.Count == 0;
         Preview.IsEnabled = connected;
         Notice.Text = connected
@@ -96,6 +127,12 @@ public partial class DockerLabWindow : Window
 
     private async void OnOpenPreview(object? sender, RoutedEventArgs e)
     {
+        if (_etcdSelected)
+        {
+            await new EtcdWindow().ShowDialog(this);
+            return;
+        }
+
         if (_disconnected.Count > 0)
         {
             return;
@@ -173,7 +210,7 @@ public partial class DockerLabWindow : Window
             CancelOperation.IsEnabled = recovery.IsBusy;
             ConfirmCleanupPanel.IsVisible = recovery.IsConfirmingCleanup && !recovery.IsBusy;
             ConfirmCleanupText.Text =
-                $"Clean up {id}? This removes only this run's containers, network and image. Saved recordings and other runs are not touched.";
+                $"Clean up {id}? This removes its containers and network. A private Teaching Task Scheduling image is removed; the shared etcd image is retained. Saved evidence and other runs are untouched.";
             UpdateInspection(id);
         }
         else

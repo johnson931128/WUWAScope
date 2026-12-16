@@ -1,0 +1,182 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="WUWAScope.App.Views.EtcdWindow"
+        Title="etcd · Native Docker"
+        Width="1220" Height="820" MinWidth="1040" MinHeight="680"
+        WindowStartupLocation="CenterOwner" Background="White">
+  <Window.Styles>
+    <Style Selector="Button.member">
+      <Setter Property="Background" Value="#FFFFFF" />
+      <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+      <Setter Property="BorderBrush" Value="#CBD5E1" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="14,12" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.member:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#F8FAFC" />
+      <Setter Property="BorderBrush" Value="#64748B" />
+    </Style>
+    <Style Selector="Button.member.selected">
+      <Setter Property="Background" Value="#F1F5F9" />
+      <Setter Property="BorderBrush" Value="#1E2430" />
+    </Style>
+    <Style Selector="Button.member.selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="#F1F5F9" />
+      <Setter Property="BorderBrush" Value="#1E2430" />
+    </Style>
+  </Window.Styles>
+
+  <Grid Margin="24,18,24,14" RowDefinitions="Auto,*,Auto" RowSpacing="12">
+    <DockPanel Grid.Row="0">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+        <Button x:Name="CancelOperation" Content="Cancel operation" Click="OnCancelOperation"
+                IsVisible="False" Classes="pill"
+                ToolTip.Tip="Cancel or stop the operation that is currently running" />
+        <Button x:Name="CurrentGuidedAction" Classes="pill-primary" IsVisible="False"
+                Click="OnCurrentGuidedAction"
+                ToolTip.Tip="Run the next enabled guided step" />
+        <Button x:Name="SaveEvidence" Content="Save evidence" Click="OnSaveEvidence" Classes="pill"
+                ToolTip.Tip="Write the current evidence record to a local JSON file" />
+      </StackPanel>
+      <StackPanel Spacing="3">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Text="etcd" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <Border BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="3" Padding="6,2"
+                  VerticalAlignment="Center" Background="White">
+            <TextBlock x:Name="RuntimeBadge" Text="NATIVE DOCKER · NOT DEPLOYED" FontSize="10" FontWeight="Bold"
+                       Foreground="#475569" />
+          </Border>
+        </StackPanel>
+        <TextBlock x:Name="Identity" FontSize="12" Foreground="#475569" TextWrapping="Wrap" />
+      </StackPanel>
+    </DockPanel>
+
+    <Grid Grid.Row="1" ColumnDefinitions="*,340" ColumnSpacing="18">
+      <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="12" Margin="0,0,4,0">
+          <Border BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="4" Background="White" Padding="14,12">
+            <StackPanel Spacing="10">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="Members" FontSize="13" FontWeight="SemiBold" />
+                  <TextBlock x:Name="MembersCaption" FontSize="11" Foreground="#646D7C" TextWrapping="Wrap" />
+                </StackPanel>
+              </Grid>
+              <Grid x:Name="MemberCards" ColumnDefinitions="*,*,*" ColumnSpacing="10" />
+              <TextBlock FontSize="10.5" Foreground="#646D7C" TextWrapping="Wrap"
+                          Text="Select a member to inspect it. Cards show reported role, container state, IDs, revision and observation age." />
+            </StackPanel>
+          </Border>
+
+          <TextBlock x:Name="Notice" FontSize="12" TextWrapping="Wrap" Foreground="#475569" />
+
+          <Border BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="4" Background="White" Padding="14,12">
+            <StackPanel Spacing="8">
+              <TextBlock Text="Key-value requests" FontSize="13" FontWeight="SemiBold" />
+              <TextBlock FontSize="11" Foreground="#646D7C" TextWrapping="Wrap"
+                         Text="Requests use this run's etcd members and unique key." />
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                <TextBlock Text="Key" FontSize="11.5" Foreground="#475569" VerticalAlignment="Center" />
+                <SelectableTextBlock x:Name="KeyText" Grid.Column="1" FontSize="12" FontWeight="SemiBold"
+                                      TextWrapping="Wrap" VerticalAlignment="Center" />
+              </Grid>
+              <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+                <TextBlock Text="Value" FontSize="11.5" Foreground="#475569" VerticalAlignment="Center" />
+                <TextBox x:Name="ValueText" Grid.Column="1" Text="baseline-1" MaxLength="4096"
+                         AutomationProperties.Name="Value to write"
+                         Watermark="Enter a value" />
+                <Button x:Name="WriteValue" Grid.Column="2" Content="Write" Click="OnWriteValue" Classes="pill"
+                        ToolTip.Tip="Write this value to the run key and read it back" />
+                <Button x:Name="ReadValue" Grid.Column="3" Content="Read" Click="OnReadValue" Classes="pill"
+                        ToolTip.Tip="Read the current value and revision of the run key" />
+              </Grid>
+              <TextBlock x:Name="LastRequest" FontSize="11" Foreground="#475569" TextWrapping="Wrap"
+                         Text="No client request yet." />
+            </StackPanel>
+          </Border>
+
+          <Border BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="4" Background="White" Padding="14,12">
+            <StackPanel Spacing="8">
+              <TextBlock Text="Guided steps" FontSize="13" FontWeight="SemiBold" />
+              <TextBlock FontSize="11" Foreground="#646D7C" TextWrapping="Wrap"
+                         Text="Deploy, establish a baseline, stop the reported leader, verify failover, then restart and check catch-up. Each check links to its evidence." />
+              <StackPanel x:Name="StepsPanel" Spacing="8" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*" RowSpacing="10">
+        <Border Grid.Row="0" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="4" Background="White" Padding="12,10">
+          <StackPanel Spacing="8">
+            <StackPanel x:Name="InspectorEmpty" Spacing="3">
+              <TextBlock Text="Selected member" FontSize="11" FontWeight="Bold" Foreground="#646D7C" />
+              <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="#475569"
+                          Text="Inspect its reported role, container state, IDs, revision, voter status and observation age." />
+            </StackPanel>
+            <StackPanel x:Name="InspectorBody" Spacing="8" IsVisible="False">
+              <StackPanel Spacing="1">
+                <TextBlock x:Name="InspectorTitle" FontSize="15" FontWeight="SemiBold" />
+                <TextBlock x:Name="InspectorRole" FontSize="12" FontWeight="SemiBold" />
+              </StackPanel>
+              <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+                    ColumnSpacing="10" RowSpacing="4">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Container" FontSize="11" Foreground="#646D7C" />
+                <TextBlock Grid.Row="0" Grid.Column="1" x:Name="InspectorContainer" FontSize="11.5" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Status" FontSize="11" Foreground="#646D7C" />
+                <TextBlock Grid.Row="1" Grid.Column="1" x:Name="InspectorStatus" FontSize="11.5" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Cluster ID" FontSize="11" Foreground="#646D7C" />
+                <TextBlock Grid.Row="2" Grid.Column="1" x:Name="InspectorCluster" FontSize="11.5" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="Member ID" FontSize="11" Foreground="#646D7C" />
+                <TextBlock Grid.Row="3" Grid.Column="1" x:Name="InspectorMember" FontSize="11.5" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="4" Grid.Column="0" Text="Leader ID" FontSize="11" Foreground="#646D7C" />
+                <TextBlock Grid.Row="4" Grid.Column="1" x:Name="InspectorLeader" FontSize="11.5" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="5" Grid.Column="0" Text="Revision" FontSize="11" Foreground="#646D7C" />
+                <TextBlock Grid.Row="5" Grid.Column="1" x:Name="InspectorRevision" FontSize="11.5" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="6" Grid.Column="0" Text="Voting" FontSize="11" Foreground="#646D7C" />
+                <TextBlock Grid.Row="6" Grid.Column="1" x:Name="InspectorVoting" FontSize="11.5" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="7" Grid.Column="0" Text="Observed" FontSize="11" Foreground="#646D7C" />
+                <TextBlock Grid.Row="7" Grid.Column="1" x:Name="InspectorObserved" FontSize="11.5" TextWrapping="Wrap" />
+              </Grid>
+              <TextBlock x:Name="InspectorDetail" FontSize="10.5" Foreground="#646D7C" TextWrapping="Wrap" />
+              <TextBlock x:Name="InspectorError" FontSize="10.5" Foreground="#9A5B13" TextWrapping="Wrap"
+                         IsVisible="False" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Row="1" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="4" Background="White" Padding="12,10">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Checks" FontSize="11" FontWeight="Bold" Foreground="#646D7C" />
+            <StackPanel x:Name="ChecksPanel" Spacing="8" />
+          </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="2" RowDefinitions="Auto,*" RowSpacing="4">
+          <TextBlock Grid.Row="0" Text="Evidence log · UTC" FontSize="11" FontWeight="Bold" Foreground="#646D7C" />
+          <Border Grid.Row="1" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="4" Background="White" Padding="8,6">
+            <ScrollViewer x:Name="LogScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <SelectableTextBlock x:Name="EvidenceLog" FontSize="11" LineHeight="17" TextWrapping="Wrap" />
+            </ScrollViewer>
+          </Border>
+        </Grid>
+      </Grid>
+    </Grid>
+
+    <DockPanel Grid.Row="2">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
+        <Button x:Name="Leave" Content="Leave resources" IsVisible="False" Click="OnLeave" Classes="pill"
+                ToolTip.Tip="Close without cleanup. Resources may remain and can be cleaned up later from Docker Lab." />
+        <Button x:Name="Cleanup" Content="Stop &amp; clean up" Click="OnCleanup" Classes="pill-primary"
+                ToolTip.Tip="Stop and remove this run's Docker resources. Saved evidence is kept." />
+      </StackPanel>
+      <TextBlock x:Name="Foot" FontSize="11" Foreground="#646D7C" TextWrapping="Wrap"
+                 VerticalAlignment="Center" Margin="0,0,12,0"
+                 Text="Closing this window stops this run and removes its Docker resources. Saved evidence is kept." />
+    </DockPanel>
+  </Grid>
+</Window>
