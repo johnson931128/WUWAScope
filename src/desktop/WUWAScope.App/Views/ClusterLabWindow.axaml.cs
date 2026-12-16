@@ -237,7 +237,7 @@ public partial class ClusterLabWindow : Window
         {
             var service = RequireSelection();
             var value = await _lab.ReadAsync(service, token);
-            SetEvent("Read", service, $"Returned value {JsonSerializer.Serialize(value)}. {_presentation.RecoveryTarget}");
+            SetEvent("Read", service, $"Returned value {JsonSerializer.Serialize(value)}. {_presentation.ManualReadOutcome}");
             SetNotice($"Read via {service}: {value}");
         });
 

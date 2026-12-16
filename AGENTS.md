@@ -1,10 +1,8 @@
 # WUWAScope — Contributor guide
 
-WUWAScope is a visual platform for distributed systems experiments and verification.
-The local .NET 10 / Avalonia app runs 11 simulations. Its first editor is limited
-to Task Scheduling workers, links, positions and timing. The Teaching Docker preview records
-Task Scheduling events and checks single acceptance. Free-form wiring and native Docker are planned.
-Keep those distinctions visible in documentation, UI labels and progress reports.
+WUWAScope is a .NET 10 / Avalonia desktop app with 11 simulations, a Task Scheduling editor and Docker Lab.
+Docker Lab supports Teaching Task Scheduling and bounded native etcd, Redis, ZooKeeper, Kafka and HDFS experiments.
+These are not production deployments; keep simulation, teaching services and native software clearly distinguished.
 
 ## Before editing
 

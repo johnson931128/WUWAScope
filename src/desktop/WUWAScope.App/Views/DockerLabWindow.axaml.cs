@@ -10,7 +10,7 @@ namespace WUWAScope.App.Views;
 
 public partial class DockerLabWindow : Window
 {
-    private enum DockerTemplate { TaskScheduling, Etcd, Redis, ZooKeeper, Kafka }
+    private enum DockerTemplate { TaskScheduling, Etcd, Redis, ZooKeeper, Kafka, Hdfs }
     private const int DefaultWorkers = 3;
     private const int DefaultTaskTimeMs = 650;
     private static readonly IBrush NeutralNoticeBrush = new SolidColorBrush(Color.Parse("#475569"));
@@ -38,6 +38,7 @@ public partial class DockerLabWindow : Window
         RedisTemplateChoice.IsCheckedChanged += OnTemplateChanged;
         ZooKeeperTemplateChoice.IsCheckedChanged += OnTemplateChanged;
         KafkaTemplateChoice.IsCheckedChanged += OnTemplateChanged;
+        HdfsTemplateChoice.IsCheckedChanged += OnTemplateChanged;
         RebuildWorkers();
         UpdateTemplateView();
         UpdateSummary();
@@ -97,6 +98,7 @@ public partial class DockerLabWindow : Window
             nameof(RedisTemplateChoice) => DockerTemplate.Redis,
             nameof(ZooKeeperTemplateChoice) => DockerTemplate.ZooKeeper,
             nameof(KafkaTemplateChoice) => DockerTemplate.Kafka,
+            nameof(HdfsTemplateChoice) => DockerTemplate.Hdfs,
             _ => DockerTemplate.TaskScheduling
         };
         Notice.Text = string.Empty;
@@ -111,12 +113,14 @@ public partial class DockerLabWindow : Window
         RedisTemplatePanel.IsVisible = _selectedTemplate == DockerTemplate.Redis;
         ZooKeeperTemplatePanel.IsVisible = _selectedTemplate == DockerTemplate.ZooKeeper;
         KafkaTemplatePanel.IsVisible = _selectedTemplate == DockerTemplate.Kafka;
+        HdfsTemplatePanel.IsVisible = _selectedTemplate == DockerTemplate.Hdfs;
         var (previewContent, tip) = _selectedTemplate switch
         {
             DockerTemplate.Etcd => ("Open etcd window…", "Open the Native etcd window with three voting members"),
             DockerTemplate.Redis => ("Open Redis window…", "Open the Native Redis experiment"),
             DockerTemplate.ZooKeeper => ("Open ZooKeeper window…", "Open the Native ZooKeeper experiment"),
             DockerTemplate.Kafka => ("Open Kafka window…", "Open the Native Kafka experiment with three KRaft brokers"),
+            DockerTemplate.Hdfs => ("Open HDFS window…", "Open the Native HDFS file replication experiment"),
             _ => ("Open preview…", "Open the Task Scheduling preview with these settings")
         };
         Preview.Content = previewContent;
@@ -164,6 +168,11 @@ public partial class DockerLabWindow : Window
         if (_selectedTemplate == DockerTemplate.Kafka)
         {
             await new ClusterLabWindow(new WUWAScope.Docker.KafkaLab(), "kafka-kraft-isr-v1", ClusterLabPresentation.Kafka).ShowDialog(this);
+            return;
+        }
+        if (_selectedTemplate == DockerTemplate.Hdfs)
+        {
+            await new ClusterLabWindow(new WUWAScope.Docker.HdfsLab(), "hdfs-replication-v1", ClusterLabPresentation.Hdfs).ShowDialog(this);
             return;
         }
 
@@ -244,7 +253,7 @@ public partial class DockerLabWindow : Window
             CancelOperation.IsEnabled = recovery.IsBusy;
             ConfirmCleanupPanel.IsVisible = recovery.IsConfirmingCleanup && !recovery.IsBusy;
             ConfirmCleanupText.Text =
-                $"Clean up {id}? This removes its containers and network. A private Teaching Task Scheduling image is removed; the shared etcd image is retained. Saved evidence and other runs are untouched.";
+                $"Clean up {id}? This removes only its containers, network and run-scoped volumes. Only a private Teaching Task Scheduling image is removed; shared system images, saved evidence and other runs are untouched.";
             UpdateInspection(id);
         }
         else

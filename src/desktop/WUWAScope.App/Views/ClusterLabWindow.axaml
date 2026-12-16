@@ -91,7 +91,7 @@
     <DockPanel Grid.Row="2">
       <Button DockPanel.Dock="Right" x:Name="Cleanup" Classes="pill-primary" Content="Stop &amp; clean up"
               Click="OnCleanup" ToolTip.Tip="Remove only this run's Docker resources." />
-      <TextBlock Text="Closing cancels active work, then attempts run-scoped cleanup. Saved evidence is kept."
+      <TextBlock Text="Closing cancels active work, then attempts run-scoped cleanup. Use Save evidence to write the current record; saved files are kept."
                  FontSize="10" Foreground="#475569" VerticalAlignment="Center" />
     </DockPanel>
   </Grid>
