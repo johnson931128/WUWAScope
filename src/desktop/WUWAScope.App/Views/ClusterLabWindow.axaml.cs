@@ -16,6 +16,7 @@ public partial class ClusterLabWindow : Window
     private static readonly TimeSpan CleanupTimeout = TimeSpan.FromSeconds(45);
     private readonly IClusterLab _lab;
     private readonly string _templateId;
+    private readonly ClusterLabPresentation _presentation;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly List<EvidenceEvent> _events = [];
     private readonly Dictionary<string, Button> _buttons = new(StringComparer.Ordinal);
@@ -27,24 +28,41 @@ public partial class ClusterLabWindow : Window
     private int? _stopRef, _stoppedWriteRef, _restartRef, _getRef;
     private bool _deployed, _busy, _stopAttempted, _restarted, _verified;
     private bool _observationFailed, _checkInvalidated;
+    private bool _polling;
     private bool _closeRequested, _closeAllowed, _disposed;
     private bool _userCancelled;
     private int _sequence;
 
     public ClusterLabWindow(IClusterLab lab, string templateId)
+        : this(lab, templateId, ClusterLabPresentation.Redis) { }
+
+    internal ClusterLabWindow(IClusterLab lab, string templateId, ClusterLabPresentation presentation)
     {
         _lab = lab;
+        _presentation = presentation;
         _templateId = string.IsNullOrWhiteSpace(templateId)
             ? throw new ArgumentException("A template ID is required.", nameof(templateId))
             : templateId;
         if (lab.Services.Count < 2 || lab.Services.Count > 6)
-            throw new ArgumentException("The shared primary/replica topology supports two to six nodes.", nameof(lab));
+            throw new ArgumentException("The shared cluster topology supports two to six nodes.", nameof(lab));
 
         InitializeComponent();
         Heading.Text = lab.Title;
         Title = $"{lab.Title} · Native Docker";
         Identity.Text = $"Run {_lab.Id} · {_lab.Image}";
-        Instructions.Text = "Write an initial value to the primary. Stop a replica, write a DIFFERENT value while it is stopped, restart that same replica, then verify by reading from it.";
+        Instructions.Text = _presentation.Instructions;
+        Write.Content = _presentation.WriteLabel;
+        Stop.Content = _presentation.StopLabel;
+        Restart.Content = _presentation.RestartLabel;
+        Verify.Content = _presentation.VerifyLabel;
+        Verify.IsVisible = _presentation.HasRecoveryCheck;
+        Verdict.IsVisible = _presentation.HasRecoveryCheck;
+        TopologyCaption.Text = _presentation.TopologyCaption;
+        Value.Watermark = _presentation.ValueWatermark;
+        AutomationProperties.SetName(Write, _presentation.WriteLabel);
+        AutomationProperties.SetName(Stop, _presentation.StopLabel);
+        AutomationProperties.SetName(Restart, _presentation.RestartLabel);
+        AutomationProperties.SetName(Verify, _presentation.VerifyLabel);
         BuildTopology();
         _selected = lab.Services[0];
         Closed += OnClosed;
@@ -59,6 +77,16 @@ public partial class ClusterLabWindow : Window
 
     private void BuildTopology()
     {
+        if (_presentation.PeerTopology)
+        {
+            Topology.RowDefinitions.Clear();
+            Topology.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            for (var index = 0; index < _lab.Services.Count; index++)
+                Topology.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            for (var index = 0; index < _lab.Services.Count; index++)
+                AddNode(_lab.Services[index], 0, index, 1, primary: false);
+            return;
+        }
         var replicaCount = _lab.Services.Count - 1;
         for (var index = 0; index < replicaCount; index++)
             Topology.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
@@ -131,8 +159,20 @@ public partial class ClusterLabWindow : Window
 
     private async void OnTimerTick(object? sender, EventArgs e)
     {
-        if (!_deployed || _busy) return;
-        await RunOperationAsync("Poll observations", OperationTimeout, token => ObserveCoreAsync("Periodic observation", token), showProgress: false);
+        _timer.Stop();
+        try
+        {
+            if (_deployed && !_busy)
+            {
+                _polling = true;
+                await RunOperationAsync("Poll observations", OperationTimeout, token => ObserveCoreAsync("Periodic observation", token), showProgress: false, preserveControls: true);
+                _polling = false;
+            }
+        }
+        finally
+        {
+            _polling = false;
+        }
     }
 
     private async void OnDeploy(object? sender, RoutedEventArgs e) =>
@@ -147,58 +187,59 @@ public partial class ClusterLabWindow : Window
         });
 
     private async void OnWrite(object? sender, RoutedEventArgs e) =>
-        await RunOperationAsync("Write to primary", OperationTimeout, async token =>
+        await RunOperationAsync(_presentation.WriteLabel, OperationTimeout, async token =>
         {
-            if (_restarted && !_verified)
-                throw new InvalidOperationException("Verify the restarted replica before writing again.");
-            if (_stopped is not null && !_restarted && !IsObservedExited(_stopped))
-                throw new InvalidOperationException("Wait for a fresh exited-container observation before writing while the replica is stopped.");
+            if (_presentation.HasRecoveryCheck && _restarted && !_verified)
+                throw new InvalidOperationException("Verify the recovered node before writing again.");
+            if (_presentation.HasRecoveryCheck && _stopped is not null && !_restarted && !IsObservedExited(_stopped))
+                throw new InvalidOperationException("Wait for a fresh exited-container observation before writing while the selected node is stopped.");
             var value = Value.Text ?? "";
             if (string.IsNullOrWhiteSpace(value)) throw new InvalidOperationException("Enter a value first.");
-            if (_stopped is not null && !_restarted && _valueBeforeStop is not null && value == _valueBeforeStop)
-                throw new InvalidOperationException("Use a different value from the one written before stopping the replica.");
+            if (_presentation.HasRecoveryCheck && _stopped is not null && !_restarted && _valueBeforeStop is not null && value == _valueBeforeStop)
+                throw new InvalidOperationException("Use a different value from the one written before stopping the node.");
             var outcome = await _lab.WriteAsync(value, token);
             _written = value;
-            if (_stopped is not null && !_restarted)
+            if (_presentation.HasRecoveryCheck && _stopped is not null && !_restarted)
             {
                 _writtenWhileStopped = value;
-                _stoppedWriteRef = SetEvent("Write", _stopped, $"Primary write while selected replica was exited: {JsonSerializer.Serialize(value)}. {outcome}");
+                _stoppedWriteRef = SetEvent("Write", _stopped, $"Value written while this node was stopped: {JsonSerializer.Serialize(value)}. {outcome}");
             }
             else
             {
-                SetEvent("Write", "primary", $"Successful primary write: {JsonSerializer.Serialize(value)}. {outcome}");
+                SetEvent("Write", "cluster", $"Successful write: {JsonSerializer.Serialize(value)}. {outcome}");
             }
-            if (_restarted && _verified)
+            if (_presentation.HasRecoveryCheck && _restarted && _verified)
             {
                 _checkInvalidated = true;
                 _writtenWhileStopped = null;
-                Verdict.Text = "Inconclusive — a later primary write invalidated the recovery check.";
+                Verdict.Text = $"Inconclusive — a later write invalidated the recovery check. {_presentation.EvidenceLimit}";
             }
             _verified = false;
-            Verdict.Text = _stopped is null
-                ? "Not started — stop a replica, write a new value while it is exited, restart it, then verify."
-                : _restarted ? "Inconclusive — writing after restart invalidates this check."
-                : "Inconclusive — latest stopped-period write recorded; restart and verify.";
+            if (_presentation.HasRecoveryCheck)
+                Verdict.Text = _stopped is null
+                    ? "Not started — stop a node, write a new value while it is stopped, restart it, then verify."
+                    : _restarted ? $"Inconclusive — writing after restart invalidates this check. {_presentation.EvidenceLimit}"
+                    : $"Inconclusive — latest value written while the node was stopped is recorded; restart and verify. {_presentation.EvidenceLimit}";
             await ObserveCoreAsync("After write", token);
-            SetNotice($"Wrote value to primary: {value}");
-        });
+            SetNotice($"Wrote value: {value}");
+        }, actionKind: ClusterLabAction.Write);
 
     private async void OnRead(object? sender, RoutedEventArgs e) =>
         await RunOperationAsync("Read selected", OperationTimeout, async token =>
         {
             var service = RequireSelection();
             var value = await _lab.ReadAsync(service, token);
-            SetEvent("GET", service, $"Returned exact value {JsonSerializer.Serialize(value)}.");
+            SetEvent("Read", service, $"Returned value {JsonSerializer.Serialize(value)}.");
             SetNotice($"Read from {service}: {value}");
         });
 
     private async void OnStop(object? sender, RoutedEventArgs e) =>
-        await RunOperationAsync("Stop selected replica", OperationTimeout, async token =>
+        await RunOperationAsync(_presentation.StopLabel, OperationTimeout, async token =>
         {
             var service = RequireSelection();
             if (_stopAttempted) throw new InvalidOperationException("Only one stop attempt is allowed in this run.");
-            if (!_lab.CanStop(service)) throw new InvalidOperationException("Select a replica that can be stopped.");
-            if (!IsObservedRunning(service)) throw new InvalidOperationException("The selected replica must have a fresh running-container observation.");
+            if (!_lab.CanStop(service)) throw new InvalidOperationException("This node cannot be stopped by the selected template.");
+            if (!IsObservedRunning(service)) throw new InvalidOperationException("The selected node must have a fresh running-container observation.");
             _valueBeforeStop = _written;
             _stopAttempted = true;
             await _lab.StopAsync(service, token);
@@ -207,44 +248,44 @@ public partial class ClusterLabWindow : Window
             _verified = false;
             _writtenWhileStopped = null;
             _stoppedWriteRef = _restartRef = _getRef = null;
-            _stopRef = SetEvent("Stop", service, "Adapter completed selected-replica stop request.");
+            _stopRef = SetEvent("Stop", service, "Adapter completed the selected-node stop request.");
             Verdict.Text = "Inconclusive — waiting for Docker to report exited, then a new write, restart and read.";
             await ObserveCoreAsync("After stop", token);
-        });
+        }, actionKind: ClusterLabAction.Stop);
 
     private async void OnRestart(object? sender, RoutedEventArgs e) =>
-        await RunOperationAsync("Restart selected replica", OperationTimeout, async token =>
+        await RunOperationAsync(_presentation.RestartLabel, OperationTimeout, async token =>
         {
             var service = RequireSelection();
-            if (_stopped is null || service != _stopped)
-                throw new InvalidOperationException("Select the stopped replica; the primary and other replica cannot be restarted for this check.");
+            if (_presentation.HasRecoveryCheck && (_stopped is null || service != _stopped))
+                throw new InvalidOperationException("Select the stopped node to restart it for this check.");
             if (!IsObservedExited(service))
-                throw new InvalidOperationException("Restart is available only after Docker reports the selected replica exited.");
+                throw new InvalidOperationException("Restart is available only after Docker reports the selected node exited.");
             await _lab.RestartAsync(service, token);
             await WaitForContainerStateAsync(service, "running", token);
             _restarted = true;
             _restartRef = SetEvent("Restart", service, "Adapter restart completed and Docker reported running.");
-            Verdict.Text = "Inconclusive — replica is running; read it to verify the stopped-period value.";
+            Verdict.Text = $"Inconclusive — node is running; read it to verify the value written while it was stopped. {_presentation.EvidenceLimit}";
             await ObserveCoreAsync("After restart", token);
-        });
+        }, actionKind: ClusterLabAction.Restart);
 
     private async void OnVerify(object? sender, RoutedEventArgs e) =>
-        await RunOperationAsync("Verify recovered replica", OperationTimeout, async token =>
+        await RunOperationAsync(_presentation.VerifyLabel, OperationTimeout, async token =>
         {
             if (_stopped is null || _writtenWhileStopped is null || !_restarted)
-                throw new InvalidOperationException("Stop a replica, write while Docker reports it exited, and restart that same replica first.");
+                throw new InvalidOperationException("Stop a node, write while Docker reports it exited, and restart that same node first.");
             _selected = _stopped;
             if (!IsObservedRunning(_stopped))
                 throw new InvalidOperationException("Wait for a fresh running-container observation before verification.");
             var actual = await _lab.ReadAsync(_stopped, token);
-            _getRef = SetEvent("GET", _stopped, $"Recovered-replica read: {JsonSerializer.Serialize(actual)}.");
+            _getRef = SetEvent("Read", _stopped, $"Recovery check read: {JsonSerializer.Serialize(actual)}.");
             _verified = true;
             var references = $"Refs: #{_stopRef}, #{_stoppedWriteRef}, #{_restartRef}, #{_getRef}.";
             Verdict.Text = actual == _writtenWhileStopped
-                ? $"Passed — read matches the latest value written while {_stopped} was stopped. {references} One read is not a durability guarantee."
-                : $"Failed — recovered replica read did not match the latest value written while stopped. {references}";
+                ? $"Passed — read from {_stopped} matches the latest value written while it was stopped. {references} {_presentation.EvidenceLimit}"
+                : $"Failed — read from {_stopped} did not match the latest value written while it was stopped. {references}";
             SetNotice($"Verification read from {_stopped}: {actual}");
-        });
+        }, actionKind: ClusterLabAction.Verify);
 
     private async void OnRefresh(object? sender, RoutedEventArgs e) =>
         await RunOperationAsync("Refresh observations", OperationTimeout, token => ObserveCoreAsync("Manual observation", token));
@@ -320,7 +361,7 @@ public partial class ClusterLabWindow : Window
     {
         try
         {
-            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WUWAScope", "redis-evidence");
+            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WUWAScope", _presentation.EvidenceFolder);
             Directory.CreateDirectory(folder);
             var path = Path.Combine(folder, $"{_lab.Id}.json");
             File.WriteAllText(path, JsonSerializer.Serialize(new
@@ -342,27 +383,35 @@ public partial class ClusterLabWindow : Window
     private async Task<bool> RunOperationAsync(
         string label,
         TimeSpan timeout,
-        Func<CancellationToken, Task> action,
+        Func<CancellationToken, Task> operation,
         bool allowClosing = false,
-        bool showProgress = true)
+        bool showProgress = true,
+        bool preserveControls = false,
+        ClusterLabAction? actionKind = null)
     {
         if (_busy || (_closeRequested && !allowClosing) || _disposed) return false;
+        _timer.Stop();
         _busy = true;
         _userCancelled = false;
         _operationCancellation = new CancellationTokenSource(timeout);
         if (showProgress) SetNotice($"{label}…");
-        Render();
-        var task = ExecuteOperationAsync(label, action, _operationCancellation.Token);
+        if (!preserveControls) Render();
+        var task = ExecuteOperationAsync(label, operation, _operationCancellation.Token, preserveControls, actionKind);
         _activeTask = task;
         return await task;
     }
 
-    private async Task<bool> ExecuteOperationAsync(string label, Func<CancellationToken, Task> action, CancellationToken token)
+    private async Task<bool> ExecuteOperationAsync(
+        string label,
+        Func<CancellationToken, Task> operation,
+        CancellationToken token,
+        bool preserveControls,
+        ClusterLabAction? action)
     {
         await Task.Yield(); // Let RunOperationAsync publish the active task before close can observe it.
         try
         {
-            await action(token);
+            await operation(token);
             return true;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -370,7 +419,8 @@ public partial class ClusterLabWindow : Window
             var timedOut = !_closeRequested && !_userCancelled;
             SetEvent(timedOut ? "Timeout" : "Cancel", label, timedOut ? $"{label} timed out." : $"{label} was cancelled.");
             SetNotice(timedOut ? $"{label} timed out. Retry or clean up." : $"{label} cancelled.");
-            if (label == "Verify recovered replica") Verdict.Text = $"Inconclusive — verification did not complete. Refs: #{_sequence}.";
+            if (action is not null && _presentation.HasRecoveryCheck)
+                Verdict.Text = $"Inconclusive — {label} did not complete. Refs: #{_sequence}. {_presentation.EvidenceLimit}";
             return false;
         }
         catch (Exception ex)
@@ -383,10 +433,10 @@ public partial class ClusterLabWindow : Window
             }
             SetEvent("Failure", label, ex.Message);
             SetNotice($"{label} failed: {ex.Message}");
-            if (label is "Write to primary" or "Stop selected replica" or "Restart selected replica" or "Verify recovered replica")
+            if (action is not null && _presentation.HasRecoveryCheck)
             {
                 _verified = false;
-                Verdict.Text = $"Inconclusive — {label} did not complete successfully. Refs: #{_sequence}.";
+                Verdict.Text = $"Inconclusive — {label} did not complete successfully. Refs: #{_sequence}. {_presentation.EvidenceLimit}";
             }
             return false;
         }
@@ -396,7 +446,8 @@ public partial class ClusterLabWindow : Window
             _operationCancellation?.Dispose();
             _operationCancellation = null;
             _activeTask = null;
-            Render();
+            if (!preserveControls) Render();
+            if (!_disposed && !_closeRequested) _timer.Start();
         }
     }
 
@@ -416,7 +467,7 @@ public partial class ClusterLabWindow : Window
         _observedAt = DateTimeOffset.UtcNow;
         foreach (var node in _nodes)
             SetEvent("Observation", node.Service,
-                $"container={node.Container}; role={node.Role ?? "unknown"}; detail={node.Detail ?? "unknown"}; {node.Error ?? "report received"}");
+                $"container={node.Container}; reportedState={node.Role ?? "unknown"}; detail={node.Detail ?? "unknown"}; {node.Error ?? "report received"}");
         Render();
     }
 
@@ -454,6 +505,7 @@ public partial class ClusterLabWindow : Window
 
     private void Render()
     {
+        var controlsBusy = _busy && !_polling;
         var now = DateTimeOffset.UtcNow;
         foreach (var pair in _buttons)
         {
@@ -461,36 +513,36 @@ public partial class ClusterLabWindow : Window
             var role = node?.Role ?? "unknown";
             var container = node?.Container ?? "unknown";
             var stale = node is null || node.Error is not null || _observationFailed || !FreshObservation();
-            var detail = (node?.Detail ?? "link/offset: unknown").Replace("; ", "\n", StringComparison.Ordinal);
+            var detail = (node?.Detail ?? "service detail: unknown").Replace("; ", "\n", StringComparison.Ordinal);
             var stack = new StackPanel { Spacing = 2 };
             stack.Children.Add(new TextBlock { Text = pair.Key, FontWeight = FontWeight.SemiBold, FontSize = 12 });
-            stack.Children.Add(new TextBlock { Text = $"Container · {container}     Role · {role}{(stale ? " · stale/unknown" : "")}", FontSize = 10.5, TextWrapping = TextWrapping.Wrap });
+            stack.Children.Add(new TextBlock { Text = $"Container · {container}     State · {role}{(stale ? " · stale/unknown" : "")}", FontSize = 10.5, TextWrapping = TextWrapping.Wrap });
             stack.Children.Add(new TextBlock { Text = detail, FontSize = 10, Foreground = new SolidColorBrush(Color.Parse("#475569")), TextWrapping = TextWrapping.Wrap });
             pair.Value.Content = stack;
             pair.Value.Classes.Set("selected", pair.Key == _selected);
-            pair.Value.IsEnabled = !_busy && !_closeRequested;
+            pair.Value.IsEnabled = !controlsBusy && !_closeRequested;
         }
 
         var selected = _selected is null ? null : GetNode(_selected);
         var age = _observedAt is { } observed ? now - observed : (TimeSpan?)null;
         Detail.Text = selected is null
-            ? "Select a node. Docker container state and service-reported role are shown independently."
-            : $"Service: {selected.Service}\nDocker container: {selected.Container}\nService-reported role: {selected.Role ?? "unknown"}\nReplication detail: {selected.Detail ?? "unknown"}\nObservation: {(selected.Error is not null || _observationFailed || age is null || age > TimeSpan.FromSeconds(5) ? "stale/unknown" : "current")} · {(age is null ? "age unknown" : $"{age.Value.TotalSeconds:F1} s old")}{(selected.Error is null ? "" : $"\nError: {selected.Error}")}";
-        Deploy.IsEnabled = !_busy && !_deployed && !_closeRequested;
-        Write.IsEnabled = !_busy && _deployed && !_closeRequested &&
-            !(_restarted && !_verified) && (_stopped is null || _restarted || IsObservedExited(_stopped));
-        Read.IsEnabled = !_busy && _deployed && _selected is not null && !_closeRequested;
-        Stop.IsEnabled = !_busy && _deployed && !_stopAttempted && _stopped is null &&
+            ? "Select a node. Docker container state and service-reported state are shown independently."
+            : $"Service: {selected.Service}\nDocker container: {selected.Container}\nService-reported state: {selected.Role ?? "unknown"}\nService detail: {selected.Detail ?? "unknown"}\nObservation: {(selected.Error is not null || _observationFailed || age is null || age > TimeSpan.FromSeconds(5) ? "stale/unknown" : "current")} · {(age is null ? "age unknown" : $"{age.Value.TotalSeconds:F1} s old")}{(selected.Error is null ? "" : $"\nError: {selected.Error}")}";
+        Deploy.IsEnabled = !controlsBusy && !_deployed && !_closeRequested;
+        Write.IsEnabled = !controlsBusy && _deployed && !_closeRequested &&
+            (!_presentation.HasRecoveryCheck || !(_restarted && !_verified) && (_stopped is null || _restarted || IsObservedExited(_stopped)));
+        Read.IsEnabled = !controlsBusy && _deployed && _selected is not null && !_closeRequested;
+        Stop.IsEnabled = !controlsBusy && _deployed && !_stopAttempted && (_presentation.PeerTopology || _stopped is null) &&
             _selected is not null && _lab.CanStop(_selected) && IsObservedRunning(_selected) && !_closeRequested;
-        Restart.IsEnabled = !_busy && _deployed && _stopped is not null && _selected == _stopped &&
-            !_restarted && IsObservedExited(_stopped) && !_closeRequested;
-        Verify.IsEnabled = !_busy && _deployed && _stopped is not null && _writtenWhileStopped is not null &&
+        Restart.IsEnabled = !controlsBusy && _deployed && (!_presentation.HasRecoveryCheck || _stopped is not null && _selected == _stopped) &&
+            (_presentation.PeerTopology || !_restarted) && IsObservedExited(_selected ?? "") && !_closeRequested;
+        Verify.IsEnabled = _presentation.HasRecoveryCheck && !controlsBusy && _deployed && _stopped is not null && _writtenWhileStopped is not null &&
             _restarted && IsObservedRunning(_stopped) && !_verified && !_checkInvalidated && !_closeRequested;
-        Refresh.IsEnabled = !_busy && _deployed && !_closeRequested;
-        Save.IsEnabled = !_busy && !_closeRequested;
-        Cleanup.IsEnabled = !_busy && _lab.NeedsCleanup && !_closeRequested;
-        CancelOperation.IsVisible = _busy;
-        CancelOperation.IsEnabled = _busy;
+        Refresh.IsEnabled = !controlsBusy && _deployed && !_closeRequested;
+        Save.IsEnabled = !controlsBusy && !_closeRequested;
+        Cleanup.IsEnabled = !controlsBusy && _lab.NeedsCleanup && !_closeRequested;
+        CancelOperation.IsVisible = _busy && !_polling;
+        CancelOperation.IsEnabled = _busy && !_polling;
     }
 
     private sealed record EvidenceEvent(int Reference, DateTimeOffset AtUtc, string Kind, string Source, string Detail);

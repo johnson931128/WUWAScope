@@ -13,7 +13,7 @@
 WUWAScope has two goals for one desktop app:
 
 1. **Algorithm Lab** — Run a simulated algorithm, slow it down and step through decisions, messages and changes inside each node.
-2. **Docker Lab** — Deploy a distributed system, send it work and operate its nodes from the desktop. Docker Lab offers **Teaching Task Scheduling**, **Native etcd** and **Native Redis**. Redis provides a primary and two replicas for a focused write/stop/restart/read exercise.
+2. **Docker Lab** — Deploy a distributed system, send it work and operate its nodes from the desktop. Docker Lab offers **Teaching Task Scheduling**, **Native etcd**, **Native Redis** and **Native ZooKeeper**. Redis provides a primary and two replicas for a focused write/stop/restart/read exercise; ZooKeeper uses three equal peers for a run-specific znode and quorum exercise.
 
 For example, in Algorithm Lab you can pause just before a worker timeout. In Docker Lab you can stop a real worker container and see when the coordinator notices. Teaching services and native software are two kinds of Docker deployments.
 
@@ -23,7 +23,7 @@ For example, in Algorithm Lab you can pause just before a worker timeout. In Doc
 | Teaching Docker | Separate client, coordinator and worker containers | Task Scheduling preview |
 | Native Docker | Existing software using its own APIs | Three-member etcd experiment; more systems planned |
 
-**Docker is optional for simulations.** Start the desktop with no arguments to choose between **Algorithm Lab** and **Docker Lab**. Docker Lab's compact, wrapping selector offers Teaching Task Scheduling, Native etcd and Native Redis. Redis opens a white three-node view with selected-node details, primary write, selected-node read, replica stop/restart, recovery verification and separately saved evidence. Its verdict checks the exact latest value written while that replica was stopped against a read after restart; it is not a durability guarantee. Redis replication is asynchronous and this template does not configure automatic promotion. Docker Lab also lists interrupted local runs for explicit, run-scoped cleanup.
+**Docker is optional for simulations.** Start the desktop with no arguments to choose between **Algorithm Lab** and **Docker Lab**. Docker Lab's compact, wrapping selector offers Teaching Task Scheduling, Native etcd, Native Redis and Native ZooKeeper. Redis opens a white three-node view with selected-node details, primary write, selected-node read, replica stop/restart, recovery verification and separately saved evidence. Its verdict checks the exact latest value written while that replica was stopped against a read after restart; it is not a durability guarantee. Redis replication is asynchronous and this template does not configure automatic promotion. ZooKeeper uses three equal peer boxes (no inferred links), permits stopping any one peer, waits for quorum before writing its run-specific znode, and reads directly from the selected peer. Docker Lab also lists interrupted local runs for explicit, run-scoped cleanup.
 
 The live deployment path is **C# desktop → Docker Compose → distributed services**. Docker packages each service with its own runtime. A system-specific adapter translates desktop actions into commands the service understands and reads back the results. This lets the desktop work with software written in other languages without rewriting it in C#. See [how native systems fit](docs/ARCHITECTURE.md#integrating-software-written-in-other-languages).
 
@@ -41,7 +41,7 @@ dotnet test WUWAScope.slnx
 dotnet run --project src/desktop/WUWAScope.App
 ```
 
-With no arguments the app opens a compact lab chooser. **Docker Lab** uses a compact wrapping selector for Teaching Task Scheduling, Native etcd and Native Redis. The same Docker Lab window lists interrupted teaching and etcd runs for explicit, run-scoped cleanup. Each lab has a **Back to labs** path; returning to Algorithm Lab in the same session keeps its current run, draft edits, navigation and selection.
+With no arguments the app opens a compact lab chooser. **Docker Lab** uses a compact wrapping selector for Teaching Task Scheduling, Native etcd, Native Redis and Native ZooKeeper. The same Docker Lab window lists interrupted teaching and etcd runs for explicit, run-scoped cleanup. Each lab has a **Back to labs** path; returning to Algorithm Lab in the same session keeps its current run, draft edits, navigation and selection.
 
 The earlier command-line flags still open Algorithm Lab directly:
 
@@ -152,12 +152,18 @@ The **Native etcd** template runs three real etcd voting members (`etcd-1`, `etc
 4. The result is **Passed** only for a matching read, **Failed** for a mismatch and otherwise incomplete without a verdict. This is one observed replication result, not proof of durability or general correctness. Redis replication is asynchronous; this template does not configure Sentinel, Redis Cluster or automatic promotion. See the [official Redis replication documentation](https://redis.io/docs/latest/operate/oss_and_stack/management/replication/).
 5. Timestamped actions and observed evidence are saved separately under `%LOCALAPPDATA%\WUWAScope\redis-evidence\` using **Save evidence**. **Stop & clean up** or close the window to request run-scoped cleanup; evidence is retained.
 
+## Try native ZooKeeper quorum
+
+The **Native ZooKeeper** template uses three peers (`zk-1`, `zk-2`, `zk-3`) from the pinned `zookeeper:3.9.7` image in a local, run-scoped Compose project. The cards are equal peers: this view does not draw a leader tree or claim peer-to-peer links. Any one peer can be stopped. A write waits for quorum and is sent through a surviving peer; a read is sent directly to the selected peer. Restart waits for ZooKeeper readiness. The run-specific znode prevents values from different runs sharing the same path.
+
+Use **Write run znode**, stop one selected peer, then write a different value while it is stopped. Restart that peer and choose **Verify recovered peer**. The check reads the run-specific znode directly from that peer and compares it with the value written while it was stopped. A match is one observed result, not proof of durability or general correctness. Saved JSON actions and sampled server/container observations do not expose every proposal, acknowledgment or session event. See the [ZooKeeper programmer's guide](https://zookeeper.apache.org/doc/r3.9.7/zookeeperProgrammers.html), [ZooKeeper administrator's guide](https://zookeeper.apache.org/doc/r3.9.7/zookeeperAdmin.html) and [official Docker image](https://hub.docker.com/_/zookeeper/). Evidence is saved separately under `%LOCALAPPDATA%\WUWAScope\zookeeper-evidence\`; cleanup is scoped to the run.
+
 ## Roadmap
 
 1. **Operate the teaching cluster from the live diagram.** The lab chooser, direct Docker Lab entry and live Task Scheduling topology are available. Select any client, coordinator or worker to compare Docker container state with coordinator registration and assignment, and crash or restart a selected worker. Docker Lab also lists interrupted runs: select a run ID to inspect its container states and explicitly clean up only that run. Next: make the diagram and inspector reusable for more Docker Lab systems.
-2. **Make local deployments reusable.** **Available for Task Scheduling, Native etcd and Native Redis:** the reusable `ComposeRun` lifecycle and adapter-driven cluster window support run-scoped services; interrupted-run recovery covers the existing teaching and etcd paths.
-3. **Try native integrations.** Native etcd provides a guided three-member experiment; Native Redis provides a primary/two-replica write and recovery check. Docker Desktop with Linux containers is required; live acceptance remains to be performed in a Docker environment.
-4. **Expand by system.** Consider ZooKeeper, Kafka and HDFS as their operations and observable behavior are validated. Extend the editor, checks and recorded views as each experiment needs them.
+2. **Make local deployments reusable.** **Available for Task Scheduling, Native etcd, Native Redis and Native ZooKeeper:** the reusable `ComposeRun` lifecycle and adapter-driven cluster window support run-scoped services; interrupted-run recovery covers the existing teaching and etcd paths.
+3. **Try native integrations.** Native etcd provides a guided three-member experiment; Native Redis provides a primary/two-replica write and recovery check; Native ZooKeeper provides a three-peer quorum/znode exercise. Docker Desktop with Linux containers is required; live acceptance remains to be performed in a Docker environment.
+4. **Expand by system.** Consider Kafka and HDFS as their operations and observable behavior are validated. Extend the editor, checks and recorded views as each experiment needs them.
 
 See the [Docker Lab acceptance criteria](docs/PRODUCT_SPEC.md#8-docker-lab-roadmap) for the distinction between a working deployment and a verified experiment.
 

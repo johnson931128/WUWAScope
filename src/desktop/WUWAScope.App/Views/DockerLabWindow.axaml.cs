@@ -19,6 +19,7 @@ public partial class DockerLabWindow : Window
     private bool _syncingRunList;
     private bool _etcdSelected;
     private bool _redisSelected;
+    private bool _zooKeeperSelected;
 
     public DockerLabWindow()
     {
@@ -36,6 +37,7 @@ public partial class DockerLabWindow : Window
         TaskTemplateChoice.IsCheckedChanged += OnTemplateChanged;
         EtcdTemplateChoice.IsCheckedChanged += OnTemplateChanged;
         RedisTemplateChoice.IsCheckedChanged += OnTemplateChanged;
+        ZooKeeperTemplateChoice.IsCheckedChanged += OnTemplateChanged;
         RebuildWorkers();
         UpdateTemplateView();
         UpdateSummary();
@@ -90,9 +92,11 @@ public partial class DockerLabWindow : Window
     {
         var selectedEtcd = EtcdTemplateChoice.IsChecked == true;
         var selectedRedis = RedisTemplateChoice.IsChecked == true;
-        if (selectedEtcd == _etcdSelected && selectedRedis == _redisSelected) return;
+        var selectedZooKeeper = ZooKeeperTemplateChoice.IsChecked == true;
+        if (selectedEtcd == _etcdSelected && selectedRedis == _redisSelected && selectedZooKeeper == _zooKeeperSelected) return;
         _redisSelected = selectedRedis;
         _etcdSelected = selectedEtcd;
+        _zooKeeperSelected = selectedZooKeeper;
         Notice.Text = string.Empty;
         UpdateTemplateView();
         UpdateSummary();
@@ -100,18 +104,20 @@ public partial class DockerLabWindow : Window
 
     private void UpdateTemplateView()
     {
-        TaskTemplatePanel.IsVisible = !_etcdSelected && !_redisSelected;
+        TaskTemplatePanel.IsVisible = !_etcdSelected && !_redisSelected && !_zooKeeperSelected;
         EtcdTemplatePanel.IsVisible = _etcdSelected;
         RedisTemplatePanel.IsVisible = _redisSelected;
-        Preview.Content = _etcdSelected ? "Open etcd window…" : _redisSelected ? "Open Redis window…" : "Open preview…";
+        ZooKeeperTemplatePanel.IsVisible = _zooKeeperSelected;
+        Preview.Content = _etcdSelected ? "Open etcd window…" : _redisSelected ? "Open Redis window…" : _zooKeeperSelected ? "Open ZooKeeper window…" : "Open preview…";
         ToolTip.SetTip(Preview, _etcdSelected
             ? "Open the Native etcd window with three voting members"
-            : _redisSelected ? "Open the Native Redis experiment" : "Open the Task Scheduling preview with these settings");
+            : _redisSelected ? "Open the Native Redis experiment"
+            : _zooKeeperSelected ? "Open the Native ZooKeeper experiment" : "Open the Task Scheduling preview with these settings");
     }
 
     private void UpdateSummary()
     {
-        if (_etcdSelected || _redisSelected)
+        if (_etcdSelected || _redisSelected || _zooKeeperSelected)
         {
             Preview.IsEnabled = true;
             Notice.Text = string.Empty;
@@ -139,7 +145,12 @@ public partial class DockerLabWindow : Window
         }
         if (_redisSelected)
         {
-            await new ClusterLabWindow(new WUWAScope.Docker.RedisLab(), "redis-primary-replicas-v1").ShowDialog(this);
+            await new ClusterLabWindow(new WUWAScope.Docker.RedisLab(), "redis-primary-replicas-v1", ClusterLabPresentation.Redis).ShowDialog(this);
+            return;
+        }
+        if (_zooKeeperSelected)
+        {
+            await new ClusterLabWindow(new WUWAScope.Docker.ZooKeeperLab(), "zookeeper-quorum-znode-v1", ClusterLabPresentation.ZooKeeper).ShowDialog(this);
             return;
         }
 

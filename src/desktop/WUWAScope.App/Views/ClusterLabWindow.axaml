@@ -44,11 +44,10 @@
     <Grid Grid.Row="1" ColumnDefinitions="*,300" ColumnSpacing="12">
       <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="8">
         <Border BorderBrush="#CBD5E1" BorderThickness="1" Padding="10,8">
-          <Grid RowDefinitions="Auto,160,Auto" RowSpacing="6">
+          <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="10">
             <TextBlock Text="Cluster · select a node" FontWeight="SemiBold" />
-            <Grid Grid.Row="1" x:Name="Topology" MinHeight="210" RowDefinitions="Auto,34,Auto" IsHitTestVisible="True" />
-              <TextBlock Grid.Row="2" FontSize="10" Foreground="#475569" TextWrapping="Wrap"
-                       Text="Branches show configured primary-to-replica links, not packet traffic. Role is service-reported; container state is from Docker. Missing reports are unknown; old or failed observations are stale." />
+            <Grid Grid.Row="1" x:Name="Topology" MinHeight="230" RowDefinitions="Auto,34,Auto" IsHitTestVisible="True" />
+            <TextBlock Grid.Row="2" x:Name="TopologyCaption" FontSize="10" Foreground="#475569" TextWrapping="Wrap" />
           </Grid>
         </Border>
         <Border Grid.Row="1" BorderBrush="#CBD5E1" BorderThickness="1" Padding="10,8">
@@ -56,13 +55,13 @@
             <TextBlock Text="Actions" FontWeight="SemiBold" />
             <WrapPanel>
               <Button x:Name="Deploy" Content="Deploy locally" Click="OnDeploy" Margin="0,0,6,4" />
-              <TextBox x:Name="Value" Text="baseline-1" Watermark="Value to write" Width="150" Margin="0,0,6,4"
+              <TextBox x:Name="Value" Text="baseline-1" Width="150" Margin="0,0,6,4"
                        AutomationProperties.Name="Value to write" />
-              <Button x:Name="Write" Content="Write to primary" Click="OnWrite" Margin="0,0,6,4" />
+              <Button x:Name="Write" Content="Write" Click="OnWrite" Margin="0,0,6,4" />
               <Button x:Name="Read" Content="Read selected" Click="OnRead" Margin="0,0,6,4" />
-              <Button x:Name="Stop" Content="Stop selected replica" Click="OnStop" Margin="0,0,6,4" />
-              <Button x:Name="Restart" Content="Restart selected" Click="OnRestart" Margin="0,0,6,4" />
-              <Button x:Name="Verify" Content="Verify recovered replica" Click="OnVerify" Margin="0,0,6,4" />
+              <Button x:Name="Stop" Click="OnStop" Margin="0,0,6,4" />
+              <Button x:Name="Restart" Click="OnRestart" Margin="0,0,6,4" />
+              <Button x:Name="Verify" Content="Verify recovery" Click="OnVerify" Margin="0,0,6,4" />
               <Button x:Name="Refresh" Content="Refresh observations" Click="OnRefresh" Margin="0,0,6,4" />
             </WrapPanel>
             <TextBlock x:Name="Instructions" FontSize="10.5" Foreground="#475569" TextWrapping="Wrap" />

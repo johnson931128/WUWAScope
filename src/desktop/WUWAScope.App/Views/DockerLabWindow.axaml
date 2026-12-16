@@ -52,6 +52,17 @@
               </StackPanel>
             </RadioButton>
           </Border>
+          <Border BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="12,10" Width="220">
+            <RadioButton x:Name="ZooKeeperTemplateChoice" GroupName="DockerTemplate"
+                         VerticalAlignment="Top" AutomationProperties.Name="Native ZooKeeper template"
+                         ToolTip.Tip="Three equal ZooKeeper peers; write a run-specific znode and read directly from a selected peer">
+              <StackPanel Spacing="3">
+                <TextBlock Text="Native ZooKeeper" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Text="Write a run-specific znode, stop any peer, then read directly from a selected peer after recovery."
+                           FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
+              </StackPanel>
+            </RadioButton>
+          </Border>
         </WrapPanel>
 
         <StackPanel x:Name="TaskTemplatePanel" Spacing="14">
@@ -107,6 +118,20 @@
               <TextBlock Text="Docker Desktop with Linux containers is required. The window shows observed Redis role separately from Docker container state; unavailable data is unknown and old observations are stale."
                          FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
               <TextBlock Text="Actions and observations are saved separately as local JSON evidence. Closing the window requests cleanup."
+                         FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel x:Name="ZooKeeperTemplatePanel" Spacing="14" IsVisible="False">
+          <Border BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="16,14">
+            <StackPanel Spacing="8">
+              <TextBlock Text="Fixed template: three equal peers" FontSize="13" FontWeight="SemiBold" />
+              <TextBlock Text="One local, run-scoped Compose project with zk-1, zk-2 and zk-3 using zookeeper:3.9.7. Any one peer may be stopped; writes wait until a quorum is available and use a surviving peer."
+                         FontSize="11.5" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
+              <TextBlock Text="Reads go directly to the selected peer. Restart waits for ZooKeeper readiness. No leader tree or peer-to-peer links are inferred from this view."
+                         FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
+              <TextBlock Text="Actions and observations are saved separately as local JSON evidence. This observes one run and does not prove durability or general correctness."
                          FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource MutedInkBrush}" />
             </StackPanel>
           </Border>
