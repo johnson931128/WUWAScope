@@ -2,7 +2,7 @@
 
 **Product:** One desktop application with two primary workflows: demonstrating distributed algorithms and operating distributed systems deployed in Docker.
 
-**Delivery status:** The desktop workspace runs [11 simulations](../README.md#simulation-catalog). A lab chooser offers **Algorithm Lab** and **Docker Lab** as equal entries. Docker Lab configures connected Task Scheduling workers and task time, then opens the live Teaching Docker preview with a selectable live topology, separate Docker and coordinator observations, per-worker crash and restart, recorded events and a single-acceptance check. Task Scheduling also supports worker placement, links, timing and design files in Algorithm Lab. General graph editing, a reusable Docker Lab canvas for more systems, native Docker systems and full experiment reports are planned. See [Architecture](ARCHITECTURE.md) for implementation boundaries.
+**Delivery status:** The desktop workspace runs [11 simulations](../README.md#simulation-catalog). A lab chooser offers **Algorithm Lab** and **Docker Lab** as equal entries. Docker Lab configures connected Task Scheduling workers and task time, then opens the live Teaching Docker preview with a selectable live topology, separate Docker and coordinator observations, per-worker crash and restart, recorded events and a single-acceptance check. Docker Lab also lists interrupted local runs so you can inspect a selected run's actual container states and explicitly clean up only that run without removing recordings. Task Scheduling also supports worker placement, links, timing and design files in Algorithm Lab. General graph editing, a reusable Docker Lab canvas for more systems, native Docker systems and full experiment reports are planned. See [Architecture](ARCHITECTURE.md) for implementation boundaries.
 
 ## 1. Who uses it and why
 
@@ -19,7 +19,7 @@ Both workflows are accessible directly. Entering Docker Lab does not start a sim
 
 For example, selecting a worker in the live diagram shows its container state alongside the coordinator's view of it. After a crash, the container can be stopped while the coordinator still considers the worker healthy; both observations and their times remain visible. Unavailable observations are marked unknown, and old reports are marked stale. The event log explains the transition.
 
-Today the chooser opens Docker Lab directly with a setup step for one to six connected workers and a 200–1500 ms task time, then opens the live Task Scheduling preview window. The preview shows the run ID, runtime and deployed instances on a white thin-outline diagram with proper **Client → Coordinator → workers** links. Any client, coordinator or worker can be selected. Worker boxes show Docker container state separately from coordinator registration and work attempt; the inspector shows the source, time and age of each observation. A selected worker offers **Crash selected worker** and **Restart selected worker**, alongside the existing submit, submit-and-crash, late-reply, review and cleanup flows. The preview can also still be opened from the Task Scheduling draft in Algorithm Lab. Returning to Algorithm Lab from the chooser in the same session preserves its simulation run, draft edits, navigation and selection.
+Today the chooser opens Docker Lab directly with a setup step for one to six connected workers and a 200–1500 ms task time, then opens the live Task Scheduling preview window. The same Docker Lab window lists locally discovered **interrupted runs** left by a preview that stopped early or failed cleanup. Selecting a run ID inspects only that run's actual Docker container states. Cleanup needs an explicit confirmation and removes only the selected run; active runs are excluded, cancellation is available during inspection and cleanup, and saved recordings are kept. The preview shows the run ID, runtime and deployed instances on a white thin-outline diagram with proper **Client → Coordinator → workers** links. Any client, coordinator or worker can be selected. Worker boxes show Docker container state separately from coordinator registration and work attempt; the inspector shows the source, time and age of each observation. A selected worker offers **Crash selected worker** and **Restart selected worker**, alongside the existing submit, submit-and-crash, late-reply, review and cleanup flows. The preview can also still be opened from the Task Scheduling draft in Algorithm Lab. Returning to Algorithm Lab from the chooser in the same session preserves its simulation run, draft edits, navigation and selection.
 
 ### Users
 
@@ -109,6 +109,8 @@ Show **Simulated**, **Live · Teaching**, **Live · Native** or **Replay** with 
 
 The app must explain missing Docker prerequisites and keep simulations usable. Show startup, readiness, failure and cleanup progress. A running container is not enough to mark its service ready. A failed deployment must identify what started, what failed and how to clean up this run. Persistent data removal is a separate explicit action.
 
+Interrupted-run recovery is for inspection and explicit cleanup only. It does not resume a run or send commands to its services. Listing, selecting, refreshing or closing Docker Lab never cleans up automatically. Cleanup removes only the explicitly confirmed run's containers, network and image, and recordings are kept separately. Failed or cancelled cleanup reports that resources may remain so the user can refresh and try again.
+
 ## 5. First end-to-end experiment: worker failure
 
 **Scope:** one client, one coordinator and a configurable number of workers. Default to three workers. Require at least two for the reassignment experiment. First support changes before deployment, not live cluster resizing.
@@ -123,7 +125,7 @@ The app must explain missing Docker prerequisites and keep simulations usable. S
 | Recover | Restart the worker, wait for registration and confirm it can take new work. |
 | Late reply | In a separate delay experiment, deliver an older result after a newer one was accepted. Confirm rejection and an unchanged accepted result. |
 | Review | Link checks to the job, task, attempt and source events. Reopen the recording with Docker stopped. |
-| Cleanup | Stop and remove only resources belonging to this run. Report leftovers after partial failure. |
+| Cleanup | Stop and remove only resources belonging to this run. Report leftovers after partial failure. An interrupted run can be selected by ID, inspected and cleaned up only on explicit confirmation; recordings stay. |
 
 ## 6. Verification means checking a run
 
@@ -162,7 +164,8 @@ Use the [worker failure experiment](#5-first-end-to-end-experiment-worker-failur
 2. **Available:** show the run ID, runtime and deployed instances. Select the client, coordinator or a worker to see its actual Docker container state, registration with the coordinator, current assignment and attempt if known, and the source and age of each observation. An observation that stops refreshing is marked stale; missing data is marked unknown.
 3. **Available:** submit a job through the client. Select the busy worker and request a crash, or use the submit-and-crash automation. Record the request, Docker's result, the coordinator's timeout and the next assignment separately. If the job finished first, say so.
 4. **Available:** select the stopped worker and restart it. Show when its container starts and when it registers again. If observation stops, mark the last report as stale rather than declaring the worker offline.
-5. **Next:** reopen an interrupted run by ID and clean it up without touching another run or its recordings. Saved recordings can already be opened read-only without contacting Docker.
+5. **Available:** Docker Lab lists locally discovered interrupted runs and excludes active runs. Select a run ID to inspect the actual Docker container states scoped to that run, then confirm cleanup of only that run. Cleanup can be cancelled and is never automatic; failed or cancelled cleanup explains what may remain. Saved recordings are kept and can be opened read-only without contacting Docker. Recovery inspects and cleans up only; it does not resume the run or send it commands.
+6. **Next:** make the live diagram, inspector and interrupted-run pattern reusable for more Docker Lab systems. The reusable local Compose lifecycle is now separated from the Task Scheduling service adapter; the first native system still needs its own supported operations and observable behavior.
 
 ### First native candidate: three-member etcd
 

@@ -1,6 +1,9 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Media;
+using WUWAScope.App.ViewModels;
 using WUWAScope.App.Workspace;
 
 namespace WUWAScope.App.Views;
@@ -9,11 +12,19 @@ public partial class DockerLabWindow : Window
 {
     private const int DefaultWorkers = 3;
     private const int DefaultTaskTimeMs = 650;
+    private static readonly IBrush NeutralNoticeBrush = new SolidColorBrush(Color.Parse("#475569"));
+    private static readonly IBrush ErrorNoticeBrush = new SolidColorBrush(Color.Parse("#9A5B13"));
     private readonly HashSet<int> _disconnected = [];
+    private readonly InterruptedRunsViewModel _recovery;
+    private bool _syncingRunList;
 
     public DockerLabWindow()
     {
         InitializeComponent();
+        _recovery = new InterruptedRunsViewModel();
+        _recovery.Changed += OnRecoveryChanged;
+        Closed += OnClosed;
+
         WorkerCount.ValueChanged += (_, _) =>
         {
             RebuildWorkers();
@@ -22,6 +33,7 @@ public partial class DockerLabWindow : Window
         TaskTime.ValueChanged += (_, _) => UpdateSummary();
         RebuildWorkers();
         UpdateSummary();
+        _recovery.Refresh();
     }
 
     public event EventHandler? BackToLabsRequested;
@@ -95,4 +107,145 @@ public partial class DockerLabWindow : Window
 
     private void OnBackToLabs(object? sender, RoutedEventArgs e) =>
         BackToLabsRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnRecoveryChanged(object? sender, EventArgs e) => UpdateRecoveryView();
+
+    private void OnClosed(object? sender, EventArgs e)
+    {
+        _recovery.Changed -= OnRecoveryChanged;
+        _recovery.Close();
+    }
+
+    private void OnRefreshRuns(object? sender, RoutedEventArgs e) => _recovery.Refresh();
+
+    private async void OnRunSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingRunList) return;
+        await _recovery.SelectAsync(RunList.SelectedItem as string);
+    }
+
+    private async void OnInspectRun(object? sender, RoutedEventArgs e)
+    {
+        if (_recovery.SelectedRunId is { } id)
+        {
+            await _recovery.SelectAsync(id);
+        }
+    }
+
+    private void OnRequestCleanup(object? sender, RoutedEventArgs e) => _recovery.RequestCleanup();
+
+    private void OnCancelCleanup(object? sender, RoutedEventArgs e) => _recovery.CancelCleanupConfirmation();
+
+    private async void OnConfirmCleanup(object? sender, RoutedEventArgs e) =>
+        await _recovery.ConfirmCleanupAsync();
+
+    private void OnCancelOperation(object? sender, RoutedEventArgs e) => _recovery.CancelOperation();
+
+    private void UpdateRecoveryView()
+    {
+        var recovery = _recovery;
+        NoRunsHint.IsVisible = recovery.RunIds.Count == 0;
+        RunListBorder.IsVisible = recovery.RunIds.Count > 0;
+        RefreshRuns.IsEnabled = !recovery.IsCleaning;
+        RunList.IsEnabled = !recovery.IsCleaning;
+
+        _syncingRunList = true;
+        try
+        {
+            RunList.ItemsSource = recovery.RunIds;
+            RunList.SelectedItem = recovery.SelectedRunId;
+        }
+        finally
+        {
+            _syncingRunList = false;
+        }
+
+        var id = recovery.SelectedRunId;
+        SelectedRunPanel.IsVisible = id is not null;
+        if (id is not null)
+        {
+            SelectedRunLabel.Text = $"Selected run: {id}";
+            InspectRun.Content = recovery.IsInspecting ? "Inspecting…" : "Inspect selected run";
+            InspectRun.IsEnabled = !recovery.IsBusy;
+            RequestCleanup.IsVisible = !recovery.IsConfirmingCleanup;
+            RequestCleanup.IsEnabled = !recovery.IsBusy && !recovery.IsConfirmingCleanup;
+            CancelOperation.IsVisible = recovery.IsBusy;
+            CancelOperation.IsEnabled = recovery.IsBusy;
+            ConfirmCleanupPanel.IsVisible = recovery.IsConfirmingCleanup && !recovery.IsBusy;
+            ConfirmCleanupText.Text =
+                $"Clean up {id}? This removes only this run's containers, network and image. Saved recordings and other runs are not touched.";
+            UpdateInspection(id);
+        }
+        else
+        {
+            InspectPanel.IsVisible = false;
+            ContainerStates.Children.Clear();
+            ConfirmCleanupPanel.IsVisible = false;
+            RequestCleanup.IsVisible = true;
+            InspectRun.Content = "Inspect selected run";
+            InspectRun.IsEnabled = false;
+            RequestCleanup.IsEnabled = false;
+            CancelOperation.IsVisible = false;
+            CancelOperation.IsEnabled = false;
+        }
+
+        RecoveryNotice.IsVisible = !string.IsNullOrWhiteSpace(recovery.Notice);
+        RecoveryNotice.Text = recovery.Notice;
+        RecoveryNotice.Foreground = recovery.NoticeIsError ? ErrorNoticeBrush : NeutralNoticeBrush;
+    }
+
+    private void UpdateInspection(string id)
+    {
+        var recovery = _recovery;
+        ContainerStates.Children.Clear();
+        if (recovery.IsCleaning)
+        {
+            InspectPanel.IsVisible = true;
+            InspectSummary.Text = "Cleaning up this run's Docker resources…";
+            return;
+        }
+
+        if (recovery.IsInspecting)
+        {
+            InspectPanel.IsVisible = true;
+            InspectSummary.Text = "Checking Docker container states for this run…";
+            return;
+        }
+
+        if (recovery.InspectedRunId != id || recovery.ContainerStates is not { } states)
+        {
+            InspectPanel.IsVisible = false;
+            return;
+        }
+
+        InspectPanel.IsVisible = true;
+        var at = recovery.InspectedAt is { } inspected
+            ? inspected.UtcDateTime.ToString("HH:mm:ss", CultureInfo.InvariantCulture)
+            : "--:--:--";
+        InspectSummary.Text = states.Count == 0
+            ? $"Docker containers for this run · checked {at} UTC · none found"
+            : $"Docker containers for this run · checked {at} UTC · {DescribeContainers(states.Count)}";
+        if (states.Count == 0)
+        {
+            ContainerStates.Children.Add(new TextBlock
+            {
+                Text = "No containers remain for this run.",
+                Foreground = NeutralNoticeBrush,
+                TextWrapping = TextWrapping.Wrap
+            });
+            return;
+        }
+
+        foreach (var row in states)
+        {
+            ContainerStates.Children.Add(new TextBlock
+            {
+                Text = $"{row.Service}: {row.State}",
+                TextWrapping = TextWrapping.Wrap
+            });
+        }
+    }
+
+    private static string DescribeContainers(int count) =>
+        count == 1 ? "1 container" : $"{count} containers";
 }
