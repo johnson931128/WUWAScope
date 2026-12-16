@@ -13,7 +13,7 @@
 WUWAScope has two goals for one desktop app:
 
 1. **Algorithm Lab** — Run a simulated algorithm, slow it down and step through decisions, messages and changes inside each node.
-2. **Docker Lab** — Deploy a distributed system, send it work and operate its nodes from the desktop. The Task Scheduling preview shows live coordinator observations in a separate window. A live diagram for inspecting and controlling each node is planned.
+2. **Docker Lab** — Deploy a distributed system, send it work and operate its nodes from the desktop. The Task Scheduling preview shows a live white topology diagram: select the client, coordinator or a worker to compare Docker container state with the coordinator's registration and assignment, then crash or restart a selected worker.
 
 For example, in Algorithm Lab you can pause just before a worker timeout. In Docker Lab you can stop a real worker container and see when the coordinator notices. Teaching services and native software are two kinds of Docker deployments.
 
@@ -23,7 +23,7 @@ For example, in Algorithm Lab you can pause just before a worker timeout. In Doc
 | Teaching Docker | Separate client, coordinator and worker containers | Task Scheduling preview |
 | Native Docker | Existing software, such as Apache Kafka or etcd, using its own management interfaces | Planned |
 
-**Docker is optional for simulations.** Today, Task Scheduling is the only design you can also deploy locally. Start the desktop with no arguments to choose between **Algorithm Lab** and **Docker Lab**. Docker Lab configures connected workers and task time before opening the Task Scheduling live preview; the draft **Teaching Docker…** button still works too. A live per-node Docker canvas is planned.
+**Docker is optional for simulations.** Today, Task Scheduling is the only design you can also deploy locally. Start the desktop with no arguments to choose between **Algorithm Lab** and **Docker Lab**. Docker Lab configures connected workers and task time before opening the live Task Scheduling preview; the draft **Teaching Docker…** button still works too. The preview draws the configured links and reports Docker container state and coordinator observations separately, with the source and age of each report. Missing or stalled observations are shown as **unknown** or **stale**, never filled from simulation data.
 
 The live deployment path is **C# desktop → Docker Compose → distributed services**. Docker packages each service with its own runtime. A system-specific adapter translates desktop actions into commands the service understands and reads back the results. This lets the desktop work with software written in other languages without rewriting it in C#. See [how native systems fit](docs/ARCHITECTURE.md#integrating-software-written-in-other-languages).
 
@@ -41,7 +41,7 @@ dotnet test WUWAScope.slnx
 dotnet run --project src/desktop/WUWAScope.App
 ```
 
-With no arguments the app opens a compact lab chooser. **Algorithm Lab** opens the simulation workspace. **Docker Lab** configures one to six connected workers and a 200–1500 ms task time, then opens the Task Scheduling live preview. Each lab has a **Labs** or **Back to labs** button to return to the chooser. Returning to Algorithm Lab in the same session keeps its current run, draft edits, navigation and selection.
+With no arguments the app opens a compact lab chooser. **Algorithm Lab** opens the simulation workspace. **Docker Lab** configures one to six connected workers and a 200–1500 ms task time, then opens the live Task Scheduling preview. The preview shows the run ID, runtime, configured instances and links, coordinator status, and a selectable inspector for each node. Each lab has a **Labs** or **Back to labs** button to return to the chooser. Returning to Algorithm Lab in the same session keeps its current run, draft edits, navigation and selection.
 
 The earlier command-line flags still open Algorithm Lab directly:
 
@@ -121,17 +121,17 @@ dotnet run --project src/desktop/WUWAScope.App -- --open-node coordinator --tab 
 ## Try a real worker failure
 
 1. Start Docker Desktop with Linux containers. Open **Docker Lab** from the chooser (or run with `--lab docker`), keep one to six workers connected, set **Task time** to 200–1500 ms and choose **Open preview…**. You can also choose **Teaching Docker…** under the Task Scheduling draft in Algorithm Lab; the simulation pauses while the preview is open.
-2. Select **Deploy locally**. The first build downloads .NET images. Each run gets a private network and a client port reachable only on this computer. Wait for all workers to register.
-3. **Submit job** sends one timed task. Watch for the coordinator to accept A1 and the client to receive a reply.
-4. **Submit & crash worker** submits another task and kills the container that reports starting it. The coordinator waits three seconds for missing heartbeats before reassigning work. If the task finishes too soon, increase **Task (ms)** to 1500 before deploying a new run.
-5. After the reply, **Restart worker** and wait for registration. **Late reply** runs a separate job that holds A1 until another worker's result is accepted.
-6. **Stop & clean up** removes this run’s services, network and image. Closing the live window also requests cleanup. **Open recording…** reads saved evidence without contacting Docker. On Windows, recordings are under `%LOCALAPPDATA%\WUWAScope\recordings`. Closing the preview returns to where you opened it.
+2. Select **Deploy locally**. The first build downloads .NET images. Each run gets a private network and a client port reachable only on this computer. Wait for all workers to register. The diagram shows the configured **Client → Coordinator → workers** links. Each box shows Docker container state separately from coordinator registration and assignment; the inspector shows the source, time and age of each observation.
+3. **Submit job** sends one timed task. Watch for the coordinator to accept A1 and the client to receive a reply. Select a busy worker to see its container state, coordinator registration and `J1 / A1` assignment. Resize the window or use it at 125% display scaling; boxes adapt and the history pane scrolls.
+4. Select a running worker and choose **Crash selected worker**, or use **Submit & crash worker** to submit another task and kill the container that reports starting it. The desktop records the crash request and Docker's result separately from the coordinator's later timeout and next assignment. The coordinator waits three seconds for missing heartbeats before reassigning work. If the task finishes too soon, the log says the fault missed; increase **Task time** to 1500 ms before deploying a new run.
+5. After the reply, select the stopped worker and choose **Restart selected worker**. Wait for Docker to show the container running and the coordinator to list the worker as registered again. **Late reply** runs a separate job that holds A1 until another worker's result is accepted.
+6. **Stop & clean up** removes this run’s services, network and image. Closing the live window also requests cleanup. **Open recording…** reads saved evidence without contacting Docker; replay hides live controls and never sends commands. On Windows, recordings are under `%LOCALAPPDATA%\WUWAScope\recordings`. Closing the preview returns to where you opened it.
 
-Each check counts coordinator acceptances for one task from submission through client acknowledgment. The desktop keeps its own actions separate from the coordinator's event sequence. The recording is a read-only history, not a packet animation or proof of correctness.
+Each check counts coordinator acceptances for one task from submission through client acknowledgment. The desktop keeps its own actions separate from the coordinator's event sequence. The recording is a read-only history, not a packet animation or proof of correctness. Lines in the live diagram show configured connections only; they do not imply live packet traffic.
 
 ## Roadmap
 
-1. **Give each lab a direct entry point.** The lab chooser and direct Docker Lab entry to the existing Task Scheduling preview are available. Next: select a worker on the live diagram and compare its container state with what the coordinator reports.
+1. **Operate the teaching cluster from the live diagram.** The lab chooser, direct Docker Lab entry and live Task Scheduling topology are available. Select any client, coordinator or worker to compare Docker container state with coordinator registration and assignment, and crash or restart a selected worker. Next: make the diagram and inspector reusable for more Docker Lab systems and recover interrupted runs by ID.
 2. **Make local deployments reusable.** Separate Docker operations from system-specific commands. Recover interrupted runs and clean up only the selected run.
 3. **Try the first native integration.** The proposed experiment pairs the Raft simulation with a three-member etcd cluster. Stop the current leader and check whether the remaining members elect a replacement and can still serve requests.
 4. **Expand by system.** Consider Redis, ZooKeeper, Kafka and HDFS as their operations and observable behavior are validated. Extend the editor, checks and recorded views as each experiment needs them.

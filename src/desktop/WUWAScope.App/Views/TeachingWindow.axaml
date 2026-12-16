@@ -1,38 +1,129 @@
-<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:WUWAScope.App.Controls"
         x:Class="WUWAScope.App.Views.TeachingWindow"
-        Title="Task Scheduling · Teaching Docker" Width="790" Height="600"
-        MinWidth="680" MinHeight="480" WindowStartupLocation="CenterOwner" Background="White">
-  <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto" Margin="22" RowSpacing="12">
-    <DockPanel>
-      <Button DockPanel.Dock="Right" Content="Open recording…" x:Name="Review" Click="OpenRecording"/>
-      <StackPanel Spacing="4">
-        <TextBlock Text="Task Scheduling  /  Teaching Docker" FontSize="19" FontWeight="SemiBold"/>
-        <TextBlock x:Name="Identity" FontSize="12" Foreground="#475569"/>
+        Title="Task Scheduling · Teaching Docker"
+        Width="1120" Height="720" MinWidth="1000" MinHeight="620"
+        WindowStartupLocation="CenterOwner" Background="White">
+  <Grid RowDefinitions="Auto,*,Auto" Margin="20,16,20,12" RowSpacing="10">
+    <DockPanel Grid.Row="0">
+      <Button DockPanel.Dock="Right" x:Name="Review" Content="Open recording…" Click="OpenRecording"
+              VerticalAlignment="Top"/>
+      <StackPanel Spacing="3">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Text="Task Scheduling" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          <Border BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="3" Padding="6,2"
+                  VerticalAlignment="Center" Background="White">
+            <TextBlock x:Name="RuntimeBadge" Text="TEACHING DOCKER · DRAFT" FontSize="10" FontWeight="Bold"
+                       Foreground="#475569"/>
+          </Border>
+        </StackPanel>
+        <TextBlock x:Name="Identity" FontSize="12" Foreground="#475569" TextWrapping="Wrap"/>
       </StackPanel>
     </DockPanel>
-    <TextBlock Grid.Row="1" x:Name="Design" TextWrapping="Wrap"/>
-    <WrapPanel Grid.Row="2" x:Name="Actions">
-      <Button x:Name="Deploy" Content="Deploy locally" Click="Start" Margin="0,0,6,4"/>
-      <Button x:Name="Submit" Content="Submit job" Click="Send" Margin="0,0,6,4"/>
-      <Button x:Name="Crash" Content="Submit &amp; crash worker" Click="Send" Margin="0,0,6,4"
-              ToolTip.Tip="Kill the assigned container after the worker reports starting T1."/>
-      <Button x:Name="Recover" Content="Restart worker" Click="Restart" Margin="0,0,6,4"/>
-      <Button x:Name="Delay" Content="Late reply" Click="Send" Margin="0,0,6,4"
-              ToolTip.Tip="Hold the first worker's result until a retry is accepted."/>
-    </WrapPanel>
-    <Border Grid.Row="3" BorderBrush="#CBD5E1" BorderThickness="1" Padding="12">
-      <TextBlock x:Name="State" TextWrapping="Wrap" FontWeight="SemiBold"/>
-    </Border>
-    <TextBlock Grid.Row="4" x:Name="Notice" TextWrapping="Wrap" Foreground="#80470C" MaxLines="4"/>
-    <ScrollViewer Grid.Row="5" VerticalScrollBarVisibility="Auto">
-      <SelectableTextBlock x:Name="History" FontSize="13" LineHeight="21" TextWrapping="Wrap"/>
-    </ScrollViewer>
-    <DockPanel Grid.Row="6">
-      <Button DockPanel.Dock="Right" x:Name="Clean" Content="Stop &amp; clean up" Click="StopRun"/>
-      <Button DockPanel.Dock="Right" x:Name="Leave" Content="Leave resources" IsVisible="False"
-              Margin="0,0,6,0" Click="LeaveRun"/>
-      <TextBlock x:Name="Foot" Text="Closing stops this run. Recordings stay on this computer."
-                 VerticalAlignment="Center" FontSize="12" TextWrapping="Wrap"/>
+
+    <Grid Grid.Row="1" ColumnDefinitions="*,300" ColumnSpacing="16">
+      <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
+          <Border Grid.Row="0" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="4"
+                  Background="White" Padding="6,4,6,4">
+            <StackPanel Spacing="2">
+              <controls:TeachingTopologyDiagram x:Name="Topology" Height="280" HorizontalAlignment="Stretch"/>
+              <TextBlock x:Name="DiagramCaption" FontSize="10.5" Foreground="#646D7C" TextWrapping="Wrap"
+                         Margin="6,0,6,2"
+                         Text="Docker is container state; the lines below it are coordinator registration and assignment. Links show configured connections, not live traffic. Select a node by click or arrow keys."/>
+            </StackPanel>
+          </Border>
+
+          <TextBlock Grid.Row="1" x:Name="Design" TextWrapping="Wrap" FontSize="12" Foreground="#475569"/>
+
+          <WrapPanel Grid.Row="2" x:Name="Actions">
+            <Button x:Name="Deploy" Content="Deploy locally" Click="Start" Margin="0,0,6,4"/>
+            <Button x:Name="Submit" Content="Submit job" Click="Send" Margin="0,0,6,4"/>
+            <Button x:Name="Crash" Content="Submit &amp; crash worker" Click="Send" Margin="0,0,6,4"
+                    ToolTip.Tip="Kill the assigned container after the worker reports starting T1."/>
+            <Button x:Name="Delay" Content="Late reply" Click="Send" Margin="0,0,6,4"
+                    ToolTip.Tip="Hold the first worker's result until a retry is accepted."/>
+          </WrapPanel>
+
+          <Border Grid.Row="3" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="4" Padding="10,8">
+            <TextBlock x:Name="State" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="12.5" LineHeight="19"/>
+          </Border>
+
+          <TextBlock Grid.Row="4" x:Name="Notice" TextWrapping="Wrap" Foreground="#80470C" FontSize="12"
+                     MaxLines="4"/>
+        </Grid>
+      </ScrollViewer>
+
+      <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*" RowSpacing="8">
+        <Border x:Name="InspectorPanel" Grid.Row="0" BorderBrush="#CBD5E1" BorderThickness="1"
+                CornerRadius="4" Padding="12,10">
+          <StackPanel Spacing="8">
+            <StackPanel x:Name="InspectorEmpty" Spacing="4">
+              <TextBlock Text="Selected node" FontSize="11" FontWeight="Bold" Foreground="#646D7C"/>
+              <TextBlock x:Name="InspectorHint" FontSize="12" TextWrapping="Wrap"
+                         Text="Select a node in the diagram to inspect its container and coordinator observations."/>
+            </StackPanel>
+            <StackPanel x:Name="InspectorBody" Spacing="8" IsVisible="False">
+              <StackPanel Spacing="1">
+                <TextBlock x:Name="InspectorTitle" FontSize="15" FontWeight="SemiBold"/>
+                <TextBlock x:Name="InspectorSubtitle" FontSize="11" Foreground="#646D7C"/>
+              </StackPanel>
+              <StackPanel Spacing="2">
+                <TextBlock Text="Container status (Docker)" FontSize="10.5" FontWeight="SemiBold"
+                           Foreground="#646D7C"/>
+                <TextBlock x:Name="ContainerValue" FontSize="13" FontWeight="SemiBold"/>
+                <TextBlock x:Name="ContainerDetail" FontSize="10.5" Foreground="#646D7C" TextWrapping="Wrap"/>
+              </StackPanel>
+              <StackPanel Spacing="2">
+                <TextBlock x:Name="CoordinatorLabel" FontSize="10.5" FontWeight="SemiBold" Foreground="#646D7C"/>
+                <TextBlock x:Name="CoordinatorValue" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock x:Name="CoordinatorDetail" FontSize="10.5" Foreground="#646D7C" TextWrapping="Wrap"/>
+              </StackPanel>
+              <StackPanel x:Name="WorkRow" Spacing="2">
+                <TextBlock x:Name="WorkLabel" FontSize="10.5" FontWeight="SemiBold" Foreground="#646D7C"/>
+                <TextBlock x:Name="WorkValue" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock x:Name="WorkDetail" FontSize="10.5" Foreground="#646D7C" TextWrapping="Wrap"/>
+              </StackPanel>
+              <WrapPanel x:Name="WorkerActions">
+                <Button x:Name="CrashSelected" Content="Crash selected worker" Click="CrashSelectedWorker"
+                        Margin="0,0,6,4"
+                        ToolTip.Tip="Stop the selected worker container after a fresh Docker report shows it running."/>
+                <Button x:Name="RestartSelected" Content="Restart selected worker" Click="RestartSelectedWorker"
+                        Margin="0,0,6,4"
+                        ToolTip.Tip="Start the selected worker container and wait for coordinator registration."/>
+              </WrapPanel>
+              <TextBlock x:Name="ActionHint" FontSize="10.5" Foreground="#646D7C" TextWrapping="Wrap"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <Border x:Name="ReplayPanel" Grid.Row="0" BorderBrush="#CBD5E1" BorderThickness="1"
+                CornerRadius="4" Padding="12,10" IsVisible="False">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Replay" FontSize="11" FontWeight="Bold" Foreground="#646D7C"/>
+            <TextBlock FontSize="12" TextWrapping="Wrap"
+                       Text="Read-only recording. Live services are not contacted and no actions can be sent."/>
+          </StackPanel>
+        </Border>
+
+        <TextBlock Grid.Row="1" Text="History and review" FontSize="11" FontWeight="Bold" Foreground="#646D7C"/>
+        <Border Grid.Row="2" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="4" Padding="8,6">
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <SelectableTextBlock x:Name="History" FontSize="12" LineHeight="19" TextWrapping="Wrap"/>
+          </ScrollViewer>
+        </Border>
+      </Grid>
+    </Grid>
+
+    <DockPanel Grid.Row="2">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+        <Button x:Name="Leave" Content="Leave resources" IsVisible="False" Click="LeaveRun"/>
+        <Button x:Name="Clean" Content="Stop &amp; clean up" Click="StopRun"/>
+      </StackPanel>
+      <TextBlock x:Name="Foot" FontSize="11.5" Foreground="#646D7C" VerticalAlignment="Center"
+                 TextWrapping="Wrap"
+                 Text="Closing stops this run. Recordings stay on this computer."/>
     </DockPanel>
   </Grid>
 </Window>

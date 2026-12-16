@@ -84,6 +84,32 @@ public sealed class TeachingRun : IDisposable
     public async Task<LiveSnapshot> ReadAsync(CancellationToken token) =>
         await _http.GetFromJsonAsync<LiveSnapshot>("state", token) ?? throw new InvalidDataException("Empty coordinator response.");
 
+    public async Task<IReadOnlyDictionary<string, string>> ReadContainerStatesAsync(CancellationToken token)
+    {
+        if (_endpoint is null) throw new InvalidOperationException("Deploy the run before reading container states.");
+        var expected = new HashSet<string>(Workers.Append("coordinator").Append("client"), StringComparer.Ordinal);
+        var states = expected.ToDictionary(service => service, _ => "unknown", StringComparer.Ordinal);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var filter = $"label=com.docker.compose.project={Id}";
+        var output = await DockerAsync(token, "--host", _endpoint, "ps", "-a", "--filter", filter,
+            "--format", "{{.Label \"com.docker.compose.service\"}}\t{{.State}}");
+        foreach (var raw in output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var line = raw.TrimEnd('\r');
+            var fields = line.Split('\t');
+            if (fields.Length != 2 || fields[0].Trim().Length == 0 || fields[1].Trim().Length == 0)
+                throw new InvalidDataException($"Incomplete container state for run {Id}.");
+            var service = fields[0].Trim();
+            var state = fields[1].Trim();
+            if (!expected.Contains(service))
+                throw new InvalidDataException($"Unexpected service '{service}' in run {Id}.");
+            if (!seen.Add(service))
+                throw new InvalidDataException($"Ambiguous container state for service '{service}' in run {Id}.");
+            states[service] = state;
+        }
+        return states;
+    }
+
     public async Task SubmitAsync(CancellationToken token, bool delay = false)
     {
         using var response = await _http.PostAsync(delay ? "submit?delay=true" : "submit", null, token);
