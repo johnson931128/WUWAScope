@@ -51,12 +51,86 @@ public sealed partial class TopologyDiagram
             {
                 var duration = Math.Max(1, message.DeliverAtMs - message.SentAtMs);
                 var progress = Math.Clamp((renderTimeMs - message.SentAtMs) / duration, 0, 1);
+                var travelled = RouteLength(route) * progress;
                 var point = PointAlongRoute(route, forward ? progress : 1 - progress);
-                var tail = PointAlongRoute(route, forward ? progress - .09 : 1 - progress + .09);
                 var radius = message.Kind == MessageKind.Heartbeat ? 3.5 : 5;
-                ctx.DrawLine(new Pen(brush, 2), tail, point);
+                DrawTaperedTrail(ctx, route, travelled,
+                    Math.Min(58 / Math.Max(.25, _zoom), RouteLength(route)), forward, brush);
                 ctx.DrawEllipse(brush, PacketBorder, point, radius, radius);
             }
+        }
+    }
+
+    private static double RouteLength(IReadOnlyList<Point> route)
+    {
+        var length = 0.0;
+        for (var i = 1; i < route.Count; i++)
+            length += Distance(route[i - 1], route[i]);
+        return length;
+    }
+
+    private static Point PointAtDistance(IReadOnlyList<Point> route, double distance)
+    {
+        var remaining = Math.Clamp(distance, 0, RouteLength(route));
+        for (var i = 1; i < route.Count; i++)
+        {
+            var segment = Distance(route[i - 1], route[i]);
+            if (remaining <= segment && segment > 0)
+            {
+                var t = remaining / segment;
+                return route[i - 1] + (route[i] - route[i - 1]) * t;
+            }
+            remaining -= segment;
+        }
+        return route[^1];
+    }
+
+    private static void DrawTaperedTrail(
+        DrawingContext ctx,
+        IReadOnlyList<Point> route,
+        double travelled,
+        double desiredLength,
+        bool forward,
+        IBrush brush)
+    {
+        var total = RouteLength(route);
+        var available = Math.Clamp(travelled, 0, total);
+        var length = Math.Min(desiredLength, available);
+        if (length <= 0.01) return;
+
+        Point At(double d) => forward
+            ? PointAtDistance(route, d)
+            : PointAtDistance(route, total - d);
+
+        // A continuous under-stroke prevents gaps at corners; close, overlapping strokes
+        // add the smooth color fade toward the moving dot.
+        var trailGeometry = new StreamGeometry();
+        using (var path = trailGeometry.Open())
+        {
+            path.BeginFigure(At(available - length), false);
+            const int samples = 32;
+            for (var i = 1; i <= samples; i++)
+                path.LineTo(At(available - length + length * i / samples));
+            path.EndFigure(false);
+        }
+        var sourceColor = brush is SolidColorBrush sourceSolid ? sourceSolid.Color : Colors.SteelBlue;
+        var underlay = new SolidColorBrush(Color.FromArgb(88, sourceColor.R, sourceColor.G, sourceColor.B));
+        ctx.DrawGeometry(null, new Pen(underlay, 2.5, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), trailGeometry);
+
+        // Short overlapping round strokes form a continuous tapered fade, not dashes.
+        const int segments = 28;
+        for (var i = 0; i < segments; i++)
+        {
+            var from = (double)i / segments;
+            var to = (double)(i + 1) / segments;
+            var nearDot = (i + 1.0) / segments;
+            var aDistance = available - length + length * from;
+            var bDistance = available - length + length * to;
+            var alpha = (byte)Math.Clamp(15 + nearDot * 220, 0, 235);
+            var color = sourceColor;
+            var trailBrush = new SolidColorBrush(Color.FromArgb(alpha, color.R, color.G, color.B));
+            var width = 1.7 + nearDot * 1.5;
+            ctx.DrawLine(new Pen(trailBrush, width, lineCap: PenLineCap.Round), At(aDistance), At(bDistance));
         }
     }
 

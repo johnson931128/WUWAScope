@@ -16,6 +16,7 @@ namespace WUWAScope.App.Controls;
 public sealed partial class TopologyDiagram : Control
 {
     private const string TaskSchedulingScenarioId = "task-scheduling";
+    private const string RaftScenarioId = "raft-leader-election";
     private const string ZooKeeperScenarioId = "zookeeper-coordination";
     private const double DragThresholdPx = 6.0;
     private const double MinZoom = 0.25;
@@ -391,7 +392,7 @@ public sealed partial class TopologyDiagram : Control
         var activeNode = ActiveNode;
         var signature = activeNode is not null
             ? $"modules|{state.ScenarioId}|{activeNode.Id}|{string.Join(",", activeNode.Modules.Select(m => m.Id).OrderBy(id => id, StringComparer.Ordinal))}"
-            : $"cluster|{state.ScenarioId}|{string.Join(",", state.Nodes.Select(n => n.Id).OrderBy(id => id, StringComparer.Ordinal))}{BuildDraftLayoutSignature(state)}";
+            : $"cluster|{state.ScenarioId}|{(state.ScenarioId == RaftScenarioId && Bounds.Width < 540)}|{(state.ScenarioId == RaftScenarioId && Bounds.Width < 700)}|{string.Join(",", state.Nodes.Select(n => n.Id).OrderBy(id => id, StringComparer.Ordinal))}{BuildDraftLayoutSignature(state)}";
 
         if (signature == _layoutSignature)
         {
@@ -418,6 +419,7 @@ public sealed partial class TopologyDiagram : Control
     private Dictionary<string, Rect> BuildClusterLayout(SimulationState state)
     {
         if (state.ScenarioId == ChordScenarioId) return BuildChordLayout(state.Nodes);
+        if (state.ScenarioId == RaftScenarioId) return BuildRaftLayout(state.Nodes);
         if (state.ScenarioId == TaskSchedulingScenarioId && TryBuildTaskSchedulingLayout(state.Nodes, out var taskLayout))
         {
             return taskLayout;
@@ -781,6 +783,11 @@ public sealed partial class TopologyDiagram : Control
 
     private void RenderClusterView(DrawingContext ctx, SimulationState state)
     {
+        if (state.ScenarioId == RaftScenarioId)
+        {
+            RenderRaftView(ctx, state);
+            return;
+        }
         _packetLabels.Clear();
         var routes = new List<(LinkState Link, IReadOnlyList<Point> Route)>();
         var pendingRemovals = state.ScenarioId == TaskSchedulingScenarioId
