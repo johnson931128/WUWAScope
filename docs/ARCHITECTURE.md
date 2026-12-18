@@ -25,6 +25,10 @@ ISimulationEngine → selected scenario engine
 
 `App.axaml.cs` hands startup to `LabLauncher`. `MainWindow.axaml.cs` forwards input and frame timing. `MainWindowViewModel` reads `ScenarioCatalog.All`, creates Task Scheduling with the applied worker count and uses `ScenarioFactory.Create` for other scenarios. `TopologyDiagram` draws the current view. Task Scheduling's tree layout belongs to the desktop, independent of engine coordinates. A frame can advance the visual clock but cannot invent a state transition.
 
+### Simulation topology and playback
+
+The desktop presents the current simulation-step narrative independently of Story's event filters. Raft uses a pentagon topology; tapered message trails follow each route and fade according to simulated time. To see the election moment, launch `--scenario raft-leader-election`, press **Step** three times to reach Node 5's timeout at 537 ms with 12 vote requests in flight, then briefly play and pause to inspect the fading tails' direction. The README links the [Raft election diagram](assets/scenario-raft-election.png).
+
 ### Lab entry and windows
 
 `LabLaunchPlan.Parse` chooses the first window from the command line:

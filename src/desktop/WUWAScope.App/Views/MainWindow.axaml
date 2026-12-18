@@ -26,7 +26,7 @@
 
         <!-- Left: Brand + Scenario Picker + Simulated Badge -->
         <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-          <TextBlock Text="WUWAScope" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" />
+          <TextBlock Text="WUWAScope" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" Foreground="{StaticResource InkBrush}" />
 
           <ComboBox ItemsSource="{Binding Scenarios}"
                     SelectedItem="{Binding ActiveScenario}"
@@ -41,8 +41,9 @@
             </ComboBox.ItemTemplate>
           </ComboBox>
 
-          <TextBlock Text="SIMULATED" FontSize="10" FontWeight="Bold"
-                     Foreground="{StaticResource MutedInkBrush}" VerticalAlignment="Center" />
+          <Border Background="#EAF2FF" CornerRadius="4" Padding="7,3" VerticalAlignment="Center">
+            <TextBlock Text="SIMULATED" FontSize="9.5" FontWeight="Bold" Foreground="#315F9E" />
+          </Border>
 
           <Border CornerRadius="10"
                   Padding="8,3"
@@ -61,16 +62,17 @@
                     Spacing="8"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center">
-          <Border Padding="2">
-            <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+          <Border Padding="3" Background="#F5F7FA" BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="1" CornerRadius="5">
+            <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
               <Button Classes="pill-primary"
                       Content="{Binding PlayPauseLabel}"
                       Padding="12,4"
                       Command="{Binding TogglePlayPauseCommand}"
                       IsEnabled="{Binding CanRunLivePlayback}"
                       ToolTip.Tip="Play or Pause simulation (Shortcut: Space)" />
-              <Button Classes="ghost"
+              <Button Classes="pill"
                       Content="Step"
+                      Padding="9,4"
                       Command="{Binding StepSimulationCommand}"
                       IsEnabled="{Binding CanRunLivePlayback}"
                       ToolTip.Tip="Advance exactly one event (Shortcut: N)" />
@@ -91,12 +93,10 @@
             </StackPanel>
           </Border>
 
-          <TextBlock Text="{Binding SimulatedTimeDisplay}"
-                     FontSize="12.5"
-                     FontWeight="Bold"
-                     Foreground="{StaticResource MutedInkBrush}"
-                     MinWidth="58"
-                     VerticalAlignment="Center" />
+          <Border Background="#F5F7FA" CornerRadius="4" Padding="8,5" BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="1" VerticalAlignment="Center">
+            <TextBlock Text="{Binding SimulatedTimeDisplay}" FontSize="12" FontWeight="SemiBold"
+                       Foreground="{StaticResource InkBrush}" MinWidth="58" VerticalAlignment="Center" />
+          </Border>
         </StackPanel>
 
         <!-- Right: Two Minimalist Panel Toggles -->
@@ -136,7 +136,7 @@
         <DockPanel>
 
           <!-- Keep search and the outline header outside the scrolling lists. -->
-          <StackPanel DockPanel.Dock="Top" Margin="10,10,10,6" Spacing="8">
+          <StackPanel DockPanel.Dock="Top" Margin="10,9,10,6" Spacing="6">
             <Border Background="{StaticResource PanelSubtleBgBrush}" CornerRadius="4" Padding="3">
               <Grid ColumnDefinitions="*,*">
                 <Button Grid.Column="0"
@@ -193,12 +193,12 @@
                     Command="{Binding OpenTheoryNotesCommand}" />
           </Border>
 
-          <Grid x:Name="LibraryArea" RowDefinitions="*,Auto" SizeChanged="SizeOutline">
+          <Grid x:Name="LibraryArea" RowDefinitions="Auto,*" SizeChanged="SizeOutline">
             <ScrollViewer x:Name="LibraryScroll"
                           VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled"
                           Padding="10,2,10,8">
-            <StackPanel x:Name="LibraryContent" Spacing="12" VerticalAlignment="Top" SizeChanged="SizeOutline">
+            <StackPanel x:Name="LibraryContent" Spacing="8" VerticalAlignment="Top" SizeChanged="SizeOutline">
 
               <!-- Component or template lists, filtered by the search box. -->
               <views:ComponentLibrary />
@@ -337,9 +337,9 @@
 
             <Border Grid.Row="1" IsVisible="{Binding IsComponentsTabSelected}"
                     BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="0,1,0,0"
-                    Padding="10,5,0,4">
-                <StackPanel Spacing="4" Margin="0,0,10,0">
-                  <Grid ColumnDefinitions="*,Auto">
+                    Padding="10,4,0,4">
+                <Grid RowDefinitions="Auto,*" Margin="0,0,10,0">
+                  <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
                     <Button Grid.Column="0"
                             Classes="ghost"
                             Content="{Binding OutlineHeaderLabel}"
@@ -360,7 +360,7 @@
                             Command="{Binding SelectClusterOverviewCommand}" />
                   </Grid>
 
-                  <ScrollViewer x:Name="OutlineScroll" MaxHeight="180"
+                  <ScrollViewer Grid.Row="1" x:Name="OutlineScroll"
                                 IsVisible="{Binding IsOutlineExpanded}"
                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <ItemsControl ItemsSource="{Binding ClusterNodes}">
@@ -410,7 +410,8 @@
                                             Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectModuleCommand}"
                                             CommandParameter="{Binding Id}">
                                       <Grid ColumnDefinitions="Auto,*">
-                                        <TextBlock Grid.Column="0" Text="•" Margin="0,0,6,0" FontSize="11" Foreground="{StaticResource MutedInkBrush}" VerticalAlignment="Center" />
+                                        <Border Grid.Column="0" Width="4" Height="4" CornerRadius="2" Margin="2,0,8,0"
+                                                Background="{StaticResource MutedInkBrush}" VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="11.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                       </Grid>
                                     </Button>
@@ -423,7 +424,7 @@
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
                   </ScrollViewer>
-                </StackPanel>
+                </Grid>
             </Border>
           </Grid>
         </DockPanel>
@@ -451,29 +452,50 @@
                                           FixedPositions="{Binding FixedPositions}"
                                           CanAddWorker="{Binding CanAddWorker}" />
 
-        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="10,6">
-          <Button Classes="ghost"
-                  Content="← Cluster"
-                  IsVisible="{Binding IsInNodeOrModuleView}"
-                  Command="{Binding NavigateToClusterCommand}" />
-          <DockPanel Grid.Column="1" VerticalAlignment="Center" Margin="6,0">
-            <TextBlock DockPanel.Dock="Left" Text="{Binding BreadcrumbText}" TextTrimming="CharacterEllipsis"
-                       Foreground="{StaticResource MutedInkBrush}" FontSize="12" />
-            <TextBlock Text="{Binding TrafficSummary}" TextTrimming="CharacterEllipsis" Margin="14,0,4,0"
-                       IsVisible="{Binding !IsInNodeOrModuleView}" FontSize="11" VerticalAlignment="Center"
-                       Foreground="{StaticResource MutedInkBrush}" ToolTip.Tip="{Binding TrafficSummary}" />
-          </DockPanel>
-          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2">
-            <Button Classes="ghost" Content="−" Padding="7,2" Click="OnZoomOutClicked" AutomationProperties.Name="Zoom out" />
-            <TextBlock Text="{Binding #TopologyCanvas.ZoomLabel}" FontSize="11" TextAlignment="Center"
-                       Foreground="{StaticResource MutedInkBrush}" MinWidth="38" VerticalAlignment="Center" />
-            <Button Classes="ghost" Content="+" Padding="7,2" Click="OnZoomInClicked" AutomationProperties.Name="Zoom in" />
-            <Button Classes="ghost" Content="Fit" Padding="7,2" FontSize="11" Click="OnFitViewClicked" />
-            <Button Classes="ghost" Content="Arrange" Padding="7,2" FontSize="11" ToolTip.Tip="Reset dragged node positions" Click="OnResetLayoutClicked" />
-          </StackPanel>
+        <Grid Grid.Row="0" RowDefinitions="Auto,Auto" Margin="10,5,10,6">
+          <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,5">
+            <Button Classes="ghost"
+                    Content="← Cluster"
+                    IsVisible="{Binding IsInNodeOrModuleView}"
+                    Command="{Binding NavigateToClusterCommand}" />
+            <DockPanel Grid.Column="1" VerticalAlignment="Center" Margin="6,0">
+              <TextBlock DockPanel.Dock="Left" Text="{Binding BreadcrumbText}" TextTrimming="CharacterEllipsis"
+                         Foreground="{StaticResource MutedInkBrush}" FontSize="12" />
+              <TextBlock Text="{Binding TrafficSummary}" TextTrimming="CharacterEllipsis" Margin="14,0,4,0"
+                         IsVisible="{Binding !IsInNodeOrModuleView}" FontSize="11" VerticalAlignment="Center"
+                         Foreground="{StaticResource MutedInkBrush}" ToolTip.Tip="{Binding TrafficSummary}" />
+            </DockPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2">
+              <Button Classes="ghost" Content="−" Padding="7,2" Click="OnZoomOutClicked" AutomationProperties.Name="Zoom out" />
+              <TextBlock Text="{Binding #TopologyCanvas.ZoomLabel}" FontSize="11" TextAlignment="Center"
+                         Foreground="{StaticResource MutedInkBrush}" MinWidth="38" VerticalAlignment="Center" />
+              <Button Classes="ghost" Content="+" Padding="7,2" Click="OnZoomInClicked" AutomationProperties.Name="Zoom in" />
+              <Button Classes="ghost" Content="Fit" Padding="7,2" FontSize="11" Click="OnFitViewClicked" />
+              <Button Classes="ghost" Content="Arrange" Padding="7,2" FontSize="11" ToolTip.Tip="Reset dragged node positions" Click="OnResetLayoutClicked" />
+            </StackPanel>
+          </Grid>
+          <Border Grid.Row="1" Background="#EEF4FC" BorderBrush="#B8CDE8" BorderThickness="1"
+                  CornerRadius="5" Padding="9,7">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9">
+              <Border Background="#D9E8FC" CornerRadius="3" Padding="7,4" VerticalAlignment="Center">
+                <TextBlock Text="{Binding CurrentStepNumber, StringFormat='Step {0}'}"
+                           FontSize="11" FontWeight="Bold" Foreground="#244F86" />
+              </Border>
+              <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                <TextBlock Text="{Binding CurrentStepNarrative}" FontSize="12" FontWeight="SemiBold"
+                           TextWrapping="Wrap" ToolTip.Tip="{Binding CurrentStepNarrative}" />
+                <TextBlock Text="{Binding CurrentStepRoute}" FontSize="10.5"
+                           IsVisible="{Binding HasCurrentStepRoute}"
+                           Foreground="#4F627B" TextWrapping="Wrap" />
+              </StackPanel>
+              <TextBlock Grid.Column="2" Text="{Binding CurrentStepTime}" FontSize="10.5"
+                         Foreground="{StaticResource MutedInkBrush}" VerticalAlignment="Center" />
+            </Grid>
+          </Border>
         </Grid>
 
-        <Border Grid.Row="2" BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="0,1,0,0" Padding="6,7">
+        <Border Grid.Row="2" BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="0,1,0,0"
+                Padding="8,6" Background="#FCFDFE">
           <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center">
             <Button Classes="ghost"
                     Content="{Binding Action1Label}"
@@ -504,7 +526,7 @@
 
       <!-- RIGHT UNIFIED READING PANEL (Compact Node Header + Vertical Packet Story + Details) -->
       <Border Grid.Column="4"
-              Width="360"
+              Width="320"
               IsVisible="{Binding IsRightInspectorOpen}"
               Background="{StaticResource PanelBgBrush}"
               BorderBrush="{StaticResource PanelBorderBrush}"
@@ -574,7 +596,7 @@
                 IsVisible="{Binding IsStatusTabSelected}">
 
             <!-- Clean Compact Flow Filter Bar (Heartbeats hidden by default!) -->
-            <StackPanel Grid.Row="0" Margin="12,10,12,6" Spacing="6">
+            <StackPanel Grid.Row="0" Margin="12,10,12,8" Spacing="8">
               <Grid ColumnDefinitions="*,Auto">
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4">
                   <Button Classes="chip"
@@ -608,7 +630,7 @@
             </StackPanel>
 
             <!-- Vertical Delivery-Tracker Timeline Rail -->
-            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="8,2,10,10">
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="10,3,12,10">
               <StackPanel>
                 <TextBlock Text="{Binding EmptyFlowHint}"
                            IsVisible="{Binding !HasFilteredEvents}"
@@ -642,30 +664,31 @@
                           </Grid>
 
                           <!-- Clean 2-Line Human-Readable Packet Step -->
-                          <StackPanel Grid.Column="1" Spacing="2" Margin="4,0,0,0">
-                            <Grid ColumnDefinitions="Auto,*,Auto">
+                          <StackPanel Grid.Column="1" Spacing="3" Margin="4,0,0,0">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="5">
                               <TextBlock Grid.Column="0"
                                          Text="{Binding FriendlyTag}"
-                                         FontSize="11.5"
+                                         FontSize="10.5"
                                          FontWeight="Bold"
-                                         Margin="0,0,6,0" />
+                                         Foreground="{StaticResource InkBrush}"
+                                         TextTrimming="CharacterEllipsis" />
                               <TextBlock Grid.Column="1"
                                          Text="{Binding RouteDisplay}"
-                                         FontSize="11"
+                                         FontSize="10"
                                          FontWeight="SemiBold"
                                          Foreground="{StaticResource MutedInkBrush}"
                                          TextTrimming="CharacterEllipsis"
                                          VerticalAlignment="Center" />
                               <TextBlock Grid.Column="2"
                                          Text="{Binding TimeDisplay}"
-                                         FontSize="10.5"
+                                         FontSize="10"
                                          Foreground="{StaticResource MutedInkBrush}"
                                          Margin="6,0,0,0"
                                          VerticalAlignment="Center" />
                             </Grid>
 
                             <TextBlock Text="{Binding Record.Summary}"
-                                       FontSize="11.5"
+                                       FontSize="11"
                                        Foreground="{StaticResource InkBrush}"
                                        Opacity="0.82"
                                        TextWrapping="Wrap" />

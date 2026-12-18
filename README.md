@@ -76,14 +76,18 @@ Try the failure below with two workers, then with one. Who can take over when th
 
 Click a node to inspect it, double-click to open its modules, and press **Esc** to go back. Scroll to zoom, drag empty space to pan, or drag a node to change its position. Use **Node Info** for state and **Packet Flow** for events. Simulation playback starts at **0.25x**. Speed changes how quickly you see the simulation, not its outcome.
 
-Moving dots show individual messages. Labels beside links show direction and payload or a count of similar messages travelling together. The cluster total counts messages in transit, not bytes. Expand a machine with **+** to see its health, incoming and outgoing counts, and module states.
+Moving dots show individual messages. Labels beside links show direction and payload or a count of similar messages travelling together; Raft instead shows message counts on source-node cards, not as link badges. The cluster total counts messages in transit, not bytes. Expand a machine with **+** to see its health, incoming and outgoing counts, and module states.
+
+The current simulation step also has a short narrative above the diagram. It follows the simulation even when Story's event list is filtered.
 
 In **P2P Chord**, the outer arrows follow peer IDs clockwise. Equal spacing shows order, not key range size. Dashed lines across the ring appear only during direct transfers. For example, `Lookup(42)` uses a finger (a routing shortcut) from N0 to N32 before reaching N45.
+
+To inspect a Raft election, launch `raft-leader-election` and press **Step** three times. At this moment Node 5 times out at 537 ms, with 12 vote requests in flight. Briefly play, then pause: the fading message tails show their direction along the route. See the [Raft election diagram](docs/assets/scenario-raft-election.png).
 
 <details>
 <summary>Earlier interface: simulation demo and coordinator view</summary>
 
-These recordings and the linked screenshots in the catalog show the earlier isometric layout.
+This recording and some linked screenshots in the catalog show the earlier isometric layout; the Raft election screenshot shows the current flat diagram.
 
 ![Earlier simulation playback](docs/assets/demo.gif)
 

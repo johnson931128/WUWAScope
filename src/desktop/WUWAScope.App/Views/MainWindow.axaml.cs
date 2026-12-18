@@ -16,6 +16,8 @@ public partial class MainWindow : Window
     private double _lastFrameSeconds;
     private MainWindowViewModel? _attachedViewModel;
     private string? _lastScenarioId;
+    private bool _changingResponsiveSidebar;
+    private bool _leftSidebarCollapsedForInspector;
 
     /// <summary>Set by the launcher to return to the lab chooser. Null keeps the window standalone.</summary>
     public Action? BackToLabsRequested { get; init; }
@@ -44,6 +46,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        SizeChanged += (_, _) => AdjustSidebarForAvailableWidth();
 
         TopologyCanvas.NodeSelected += nodeId =>
         {
@@ -156,6 +159,17 @@ public partial class MainWindow : Window
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (sender is not MainWindowViewModel vm) return;
+        if (e.PropertyName == nameof(MainWindowViewModel.IsRightInspectorOpen))
+        {
+            AdjustSidebarForAvailableWidth();
+        }
+        else if (e.PropertyName == nameof(MainWindowViewModel.IsLeftSidebarOpen) &&
+                 !_changingResponsiveSidebar)
+        {
+            // An explicit Explorer toggle takes precedence over responsive behavior.
+            _leftSidebarCollapsedForInspector = false;
+        }
+
         if (e.PropertyName is nameof(MainWindowViewModel.IsComponentsTabSelected)
             or nameof(MainWindowViewModel.LibrarySearchText))
         {
@@ -183,11 +197,40 @@ public partial class MainWindow : Window
 
     private void SizeOutline(object? sender, SizeChangedEventArgs e)
     {
-        // Lend unused palette space to the outline. Keep the palette reachable
-        // even when many nodes are expanded in a short window.
         var height = LibraryArea.Bounds.Height;
-        var reserved = Math.Min(180, height * .32);
-        OutlineScroll.MaxHeight = Math.Max(reserved, height - LibraryContent.Bounds.Height - 52);
+        LibraryScroll.MaxHeight = Math.Min(360, height * .48);
+    }
+
+    private void AdjustSidebarForAvailableWidth()
+    {
+        if (DataContext is not MainWindowViewModel vm)
+        {
+            return;
+        }
+
+        if (Bounds.Width < 1100 && vm.IsRightInspectorOpen && vm.IsLeftSidebarOpen)
+        {
+            _leftSidebarCollapsedForInspector = true;
+            _changingResponsiveSidebar = true;
+            vm.IsLeftSidebarOpen = false;
+            _changingResponsiveSidebar = false;
+        }
+        else if (Bounds.Width >= 1100 && _leftSidebarCollapsedForInspector)
+        {
+            RestoreResponsiveSidebar(vm);
+        }
+        else if (!vm.IsRightInspectorOpen && _leftSidebarCollapsedForInspector)
+        {
+            RestoreResponsiveSidebar(vm);
+        }
+    }
+
+    private void RestoreResponsiveSidebar(MainWindowViewModel vm)
+    {
+        _leftSidebarCollapsedForInspector = false;
+        _changingResponsiveSidebar = true;
+        vm.IsLeftSidebarOpen = true;
+        _changingResponsiveSidebar = false;
     }
 
     private void OnPlaybackTick(object? sender, EventArgs e)

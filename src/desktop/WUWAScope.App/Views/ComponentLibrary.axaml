@@ -7,14 +7,13 @@
              x:DataType="vm:MainWindowViewModel">
 
   <UserControl.Styles>
-    <!-- Flat diagram tile: outlined box with a small vector drawing and its name below. -->
+    <!-- Compact selectable component row. -->
     <Style Selector="Button.tile">
-      <Setter Property="Background" Value="#FFFFFF" />
-      <Setter Property="BorderBrush" Value="{StaticResource PanelBorderBrush}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="5" />
-      <Setter Property="Padding" Value="4,5" />
-      <Setter Property="Margin" Value="0,0,4,4" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="7,5" />
+      <Setter Property="Margin" Value="0,0,0,1" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
       <Setter Property="Cursor" Value="Hand" />
@@ -22,12 +21,10 @@
 
     <Style Selector="Button.tile:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{StaticResource PanelSubtleBgBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource MutedInkBrush}" />
     </Style>
 
     <Style Selector="Button.tile.selected">
       <Setter Property="Background" Value="#EDF4FF" />
-      <Setter Property="BorderBrush" Value="#2B7DE9" />
     </Style>
 
     <Style Selector="Button.tile:disabled">
@@ -55,14 +52,14 @@
     </Style>
   </UserControl.Styles>
 
-  <StackPanel Spacing="12">
+  <StackPanel Spacing="8">
 
     <!-- ================= COMPONENTS ================= -->
-    <StackPanel Spacing="10" IsVisible="{Binding IsComponentsTabSelected}">
+    <StackPanel Spacing="8" IsVisible="{Binding IsComponentsTabSelected}">
       <ItemsControl ItemsSource="{Binding ComponentGroups}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:ComponentGroupItem">
-            <StackPanel Spacing="5" Margin="0,0,0,4">
+            <StackPanel Spacing="3" Margin="0,0,0,3">
               <TextBlock Text="{Binding Name}"
                          FontSize="9.5"
                          FontWeight="Bold"
@@ -71,7 +68,7 @@
               <ItemsControl ItemsSource="{Binding Items}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate>
-                    <primitives:UniformGrid Columns="2" />
+                    <StackPanel />
                   </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
@@ -82,19 +79,17 @@
                             ToolTip.Tip="{Binding ToolTip}"
                             AutomationProperties.Name="{Binding AutomationName}"
                             Click="OnTileClicked">
-                      <StackPanel Spacing="2" HorizontalAlignment="Stretch">
+                      <Grid ColumnDefinitions="24,*" ColumnSpacing="8">
                         <views:ComponentGlyph Kind="{Binding GlyphKind}"
-                                              Width="42"
-                                              Height="30"
-                                              HorizontalAlignment="Center" />
-                        <TextBlock Text="{Binding Name}"
+                                              Width="22"
+                                              Height="20"
+                                              VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding Name}"
                                    FontSize="10.5"
                                    FontWeight="SemiBold"
-                                   TextAlignment="Center"
-                                   TextWrapping="Wrap"
-                                   MaxLines="2"
+                                   VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis" />
-                      </StackPanel>
+                      </Grid>
                     </Button>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>

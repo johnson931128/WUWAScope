@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Globalization;
+using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WUWAScope.App.Workspace;
@@ -275,7 +277,93 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    partial void OnCurrentStateChanged(SimulationState value) => OnPropertyChanged(nameof(TrafficSummary));
+    partial void OnCurrentStateChanged(SimulationState value)
+    {
+        OnPropertyChanged(nameof(TrafficSummary));
+        OnPropertyChanged(nameof(CurrentStepNumber));
+        OnPropertyChanged(nameof(CurrentStepNarrative));
+        OnPropertyChanged(nameof(CurrentStepRoute));
+        OnPropertyChanged(nameof(CurrentStepTime));
+        OnPropertyChanged(nameof(HasCurrentStepRoute));
+    }
+
+    public int CurrentStepNumber => CurrentState.EventLog.Count;
+
+    private EventRecord? CurrentStepEvent => CurrentState.EventLog.LastOrDefault();
+
+    public string CurrentStepNarrative => CurrentStepEvent?.Summary
+        ?? "Ready to begin. Press Step or Play to follow the algorithm.";
+
+    public string CurrentStepRoute
+    {
+        get
+        {
+            if (CurrentStepEvent is not { } evt)
+            {
+                return string.Empty;
+            }
+
+            if (evt.TargetNodeId is not null)
+            {
+                return FormatEventRoute(evt);
+            }
+
+            return FormatMatchingMessages(evt);
+        }
+    }
+
+    public string CurrentStepTime => CurrentStepEvent is { } evt ? $"{evt.TimestampMs} ms" : "0 ms";
+
+    public bool HasCurrentStepRoute => !string.IsNullOrWhiteSpace(CurrentStepRoute);
+
+    private string FormatMessageGroup(EventRecord evt, IGrouping<MessageKind, MessageState> group)
+    {
+        var targets = group.Select(message => message.TargetNodeId).Distinct().ToList();
+        var destination = targets.Count == 1
+            ? FormatNodeName(targets[0])
+            : $"{targets.Count} peers";
+        return $"{FormatNodeName(evt.SourceNodeId)} → {destination} · {group.Key} ×{group.Count()}";
+    }
+
+    private string FormatMatchingMessages(EventRecord evt)
+    {
+        // MessageState does not expose CauseEventId, so only associate messages
+        // when both their source and exact send time match this event.
+        var matchingMessages = CurrentState.InFlightMessages
+            .Where(message => message.SourceNodeId == evt.SourceNodeId &&
+                              message.SentAtMs == evt.TimestampMs)
+            .ToList();
+        return string.Join("  ·  ", matchingMessages
+            .GroupBy(message => message.Kind)
+            .Select(group => FormatMessageGroup(evt, group)));
+    }
+
+    private string FormatEventSource(EventRecord evt)
+    {
+        var messages = FormatMatchingMessages(evt);
+        return string.IsNullOrEmpty(messages) ? FormatNodeName(evt.SourceNodeId) : messages;
+    }
+
+    private string FormatEventRoute(EventRecord evt)
+    {
+        var source = FormatNodeName(evt.SourceNodeId);
+        var target = FormatNodeName(evt.TargetNodeId!);
+        if (CurrentState.ScenarioId != "raft-leader-election")
+        {
+            return $"{source} → {target}";
+        }
+
+        return evt.Type switch
+        {
+            // These records describe the receiver/actor first, while the RPC arrived
+            // from the other endpoint.
+            SimulationEventType.VoteRequested or SimulationEventType.LeaderSteppedDown =>
+                $"{target} → {source}",
+            SimulationEventType.VoteGranted or SimulationEventType.VoteDenied =>
+                $"{source} → {target}",
+            _ => $"{source} · {target}"
+        };
+    }
 
     public string HeartbeatToggleLabel => HideHeartbeats ? "♡ Heartbeats: Off" : "♥ Heartbeats: On";
 
@@ -1796,8 +1884,8 @@ public partial class MainWindowViewModel : ViewModelBase
             }
 
             var route = evt.TargetNodeId is null
-                ? FormatNodeName(evt.SourceNodeId)
-                : $"{FormatNodeName(evt.SourceNodeId)} → {FormatNodeName(evt.TargetNodeId)}";
+                ? FormatEventSource(evt)
+                : FormatEventRoute(evt);
 
             var (friendlyTag, dotColor) = FormatEventPresentation(evt.Type);
 
@@ -1806,13 +1894,27 @@ public partial class MainWindowViewModel : ViewModelBase
                 $"{evt.TimestampMs} ms",
                 route,
                 evt.Category.ToString(),
-                friendlyTag,
+                RemoveDecorativeSymbols(friendlyTag),
                 dotColor,
                 evt.Id == SelectedEventId));
         }
 
         OnPropertyChanged(nameof(HasFilteredEvents));
         OnPropertyChanged(nameof(EmptyFlowHint));
+    }
+
+    private static string RemoveDecorativeSymbols(string value)
+    {
+        var result = new StringBuilder(value.Length);
+        foreach (var rune in value.EnumerateRunes())
+        {
+            if (Rune.GetUnicodeCategory(rune) != UnicodeCategory.OtherSymbol && rune.Value != 0xFE0F)
+            {
+                result.Append(rune);
+            }
+        }
+
+        return result.ToString().Trim();
     }
 
     public static (string Tag, string DotColorHex) FormatEventPresentation(SimulationEventType type) => type switch

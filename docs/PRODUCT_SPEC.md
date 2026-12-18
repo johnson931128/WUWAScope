@@ -31,6 +31,7 @@ The primary interface is a local C# and Avalonia desktop app. A first-time Docke
 
 The top bar selects a scenario and shows **SIMULATED**, Play/Pause, Step, Reset, speed and simulated time. Explorer contains searchable Components and Templates tabs and a collapsible Outline. The center shows a flat diagram with moving messages. Story starts closed and opens on selection or request. It contains Packet Flow and Node Info.
 
+- A current-step narrative appears above the canvas independently of Story filters; directional message tails follow simulated time and freeze when playback is paused.
 - Select a machine, open it, inspect a module and return with **Esc** without changing the run. Position changes affect the drawing only.
 - **Space** toggles playback, **N** steps through one event and **R** resets. The same settings, seed and ordered actions must reproduce the same event trace.
 - Task Scheduling defaults to one client, one coordinator and three workers. The coordinator chooses healthy workers with capacity. Each retry gets a higher attempt number. At most one result is accepted per task; an outdated result cannot replace it.
