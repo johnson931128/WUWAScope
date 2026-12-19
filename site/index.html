@@ -2,35 +2,131 @@
 <html lang="zh-Hant-TW">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>按下「停止 Leader」之後：C#、Docker 與分散式系統如何協作｜WUWAScope</title>
-<meta name="description" content="追蹤 WUWAScope 從 C# 物件、Docker Compose 到 etcd 重新選主的完整呼叫路徑，對照 Redis、ZooKeeper、Kafka、HDFS 與教學排程服務的操作和證據。">
+<title>從 Redis 切到 Kafka，UI 背後呼叫了哪些 C# 程式碼？｜WUWAScope</title>
+<meta name="description" content="從 Avalonia 的選項事件追到 C# 物件建立、IClusterLab 介面分派與 Docker Compose。互動切換六套系統，逐步對照畫面、呼叫鏈與原始碼。">
 <link rel="stylesheet" href="article.css">
 <body id="top">
 <header><b><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 23 16 6 26 23Z" fill="none" stroke="#2458cc" stroke-width="2"/><g fill="#2458cc"><circle cx="6" cy="23" r="4"/><circle cx="16" cy="6" r="4"/><circle cx="26" cy="23" r="4"/></g></svg>WUWAScope</b><a href="https://github.com/johnson931128/WUWAScope">GitHub 專案 ↗</a></header>
 <main>
 <div class="hero">
 <p class="label">DOCKER LAB　 /　 架構筆記 01</p>
-<h1>按下「停止 Leader」之後</h1>
-<p class="sub">從 C# 物件追到 Docker 容器，看懂分散式系統如何協作</p>
+<h1>從 Redis 切到 Kafka，UI 背後發生了什麼？</h1>
+<p class="sub">沿著 Avalonia 的按鈕事件，追到 C# 物件、Docker Compose 和六套分散式系統</p>
 <p class="meta">WUWAScope　·　.NET 10 / Avalonia　·　程式版本 <a href="https://github.com/johnson931128/WUWAScope/tree/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc">d16c274</a></p>
 </div>
 <div class="layout">
 <nav aria-label="文章目錄">
 <strong>文章目錄</strong>
-<a href="#objects">01　C# 物件與程序</a>
-<a href="#deploy">02　從部署到啟動</a>
-<a href="#observe">03　讀懂節點狀態</a>
-<a href="#failure">04　停止 Leader</a>
-<a href="#teaching">05　追蹤任務重試</a>
-<a href="#native">06　四種原生系統</a>
-<a href="#practice">07　動手比對證據</a>
+<a href="#selector">01　切換系統的事件</a>
+<a href="#construct">02　建立視窗與物件</a>
+<a href="#dispatch">03　同一按鈕不同實作</a>
+<a href="#objects">04　etcd 專用視窗</a>
+<a href="#deploy">05　從部署到啟動</a>
+<a href="#observe">06　讀懂節點狀態</a>
+<a href="#failure">07　停止 Leader</a>
+<a href="#teaching">08　追蹤任務重試</a>
+<a href="#native">09　四種原生系統</a>
+<a href="#practice">10　動手比對證據</a>
 </nav>
 <article>
-<p class="lead">假設畫面上有三台 etcd，現在的 Leader 是 <code>etcd-2</code>。你選中它，按下 <strong>Stop selected leader</strong>。片刻後，Docker 顯示它已停止，另外兩台還在執行。這時候，你敢說叢集已經能接受下一筆寫入了嗎？</p>
-<p>要回答這個問題，得找三個地方拿資料。Docker 知道哪個容器停了；etcd 成員知道自己認得的 Leader 是誰；客戶端可以實際寫入一個值，再讀回來。三份答案可能在不同時間到達。WUWAScope 的 C# 程式負責把它們對回同一次實驗。</p>
-<p>如果你用過 Algorithm Lab，可以先想想兩個實驗室裡的「暫停」。模擬時，C# 引擎能把時鐘停在某一張選票送出的瞬間。在 Docker Lab，即使桌面暫時收不到資料，容器裡的程序仍有自己的時鐘，可能早已選完下一任 Leader。接下來我們沿著一次實際的程式呼叫路徑，看看這個差異如何影響畫面上的每一個判斷。</p>
+<p class="lead">在 Docker Lab 選 Redis，寫入按鈕叫做「Write to primary」。換成 Kafka，它就變成「Write latest record」。打開原始碼，卻只找到一顆 <code>Write</code> 按鈕、一個 <code>OnWrite</code> 事件處理器。程式到底在哪裡決定要呼叫 Redis 還是 Kafka？</p>
+<p>答案藏在兩次點擊之間。<strong>選系統</strong>時，畫面記住一個列舉值；按 <strong>Open</strong> 時，程式依這個值建立不同的 C# 物件。等你按下 <strong>Deploy locally</strong> 或寫入按鈕，視窗才透過先前拿到的物件執行操作。下面可以先選一套系統，對照這四步各自會走到哪裡。</p>
+<figure id="trace" hidden>
+<figcaption>互動呼叫圖　／　選一套系統，比較同一步驟的程式碼</figcaption>
+<div id="choices" role="group" aria-label="選擇呼叫路徑"></div>
+<ol id="calls" aria-live="polite"></ol>
+<small>僅展示原始碼的呼叫關係。點選最後一列的連結可直接查看實作。網頁不會連線到你的 Docker。</small>
+</figure>
+<script src="trace.js" defer></script>
+<section id="selector">
+<h2>從首頁點進 Docker Lab：誰收到選取事件？</h2>
+<p>在桌面程式首頁按 <strong>Docker Lab</strong>，你會看到六個單選項目。先點 <strong>Native Redis</strong>，再點 <strong>Native Kafka</strong>，注意下方說明和開啟按鈕會一起變。這兩次點選都只改變桌面上的選擇，還沒有啟動容器。</p>
+<p>順著啟動順序看，<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/desktop/WUWAScope.App/App.axaml.cs#L18">App.axaml.cs</a> 呼叫 <code>new LabLauncher(desktop).Start(desktop.Args)</code>。不帶參數時，<code>ShowChooser()</code> 建立首頁並訂閱事件。首頁按鈕的 <a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/desktop/WUWAScope.App/Views/LabChooserWindow.axaml.cs#L13-L21">OnDockerLab</a> 發出 <code>DockerLabRequested</code>，接下來執行的是這段訂閱程式：</p>
+<pre><code>chooser.DockerLabRequested += (_, _) =&gt; ShowDockerLab();</code></pre>
+<p><a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/desktop/WUWAScope.App/LabLauncher.cs#L20-L68">ShowDockerLab()</a> 建立 <code>DockerLabWindow</code>，交給 <code>Present</code> 換掉主視窗。從命令列加上 <code>--lab docker</code> 也會到達同一個方法，只是跳過首頁。這條路徑完全不必建立 Algorithm Lab 的模擬引擎。</p>
+<h3>從畫面上的 Kafka 找到對應的 C#</h3>
+<p>從 UI 找程式碼，先找控制項的名字。<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/desktop/WUWAScope.App/Views/DockerLabWindow.axaml#L21-L86">DockerLabWindow.axaml</a> 用六個 <code>RadioButton</code> 定義選項，全部屬於 <code>DockerTemplate</code> 群組。畫面顯示的 Native Kafka 在程式裡叫做 <code>KafkaTemplateChoice</code>。搜尋這個名稱，就會在同名的 <code>.axaml.cs</code> 檔找到事件訂閱：</p>
+<pre><code>RedisTemplateChoice.IsCheckedChanged += OnTemplateChanged;
+ZooKeeperTemplateChoice.IsCheckedChanged += OnTemplateChanged;
+KafkaTemplateChoice.IsCheckedChanged += OnTemplateChanged;</code></pre>
+<p>從 Redis 改選 Kafka，舊項目會取消勾選，新項目則變成已勾選。<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/desktop/WUWAScope.App/Views/DockerLabWindow.axaml.cs#L92-L107">OnTemplateChanged</a> 的第一行只接受已勾選的項目，避免舊項目的事件覆寫新選擇：</p>
+<pre><code>if (sender is not RadioButton { IsChecked: true } choice) return;
+_selectedTemplate = choice.Name switch
+{
+    nameof(EtcdTemplateChoice) =&gt; DockerTemplate.Etcd,
+    nameof(RedisTemplateChoice) =&gt; DockerTemplate.Redis,
+    nameof(ZooKeeperTemplateChoice) =&gt; DockerTemplate.ZooKeeper,
+    nameof(KafkaTemplateChoice) =&gt; DockerTemplate.Kafka,
+    nameof(HdfsTemplateChoice) =&gt; DockerTemplate.Hdfs,
+    _ =&gt; DockerTemplate.TaskScheduling
+};</code></pre>
+<p>此刻 <code>_selectedTemplate</code> 的值是 <code>DockerTemplate.Kafka</code>。<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/desktop/WUWAScope.App/Views/DockerLabWindow.axaml.cs#L109-L147">UpdateTemplateView()</a> 顯示 Kafka 面板，把 <code>Preview.Content</code> 改為「Open Kafka window…」。<code>UpdateSummary()</code> 讓按鈕可以使用。若選的是教學排程，這裡還會檢查 worker 是否全都連到協調者。</p>
+</section>
+<section id="construct">
+<h2>按 Open 的瞬間，系統選項變成一個 C# 物件</h2>
+<p>六種選項共用同一顆 <a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/desktop/WUWAScope.App/Views/DockerLabWindow.axaml#L300-L306">Preview 按鈕</a>。它的 <code>Click="OnOpenPreview"</code> 一直沒換。真正的分支在 <a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/desktop/WUWAScope.App/Views/DockerLabWindow.axaml.cs#L151-L186">OnOpenPreview</a>。把 Redis 和 Kafka 兩段並排讀，差異就在建構函式的三個引數：</p>
+<pre><code>if (_selectedTemplate == DockerTemplate.Redis)
+{
+    await new ClusterLabWindow(
+        new WUWAScope.Docker.RedisLab(),
+        "redis-primary-replicas-v1",
+        ClusterLabPresentation.Redis).ShowDialog(this);
+    return;
+}
+// 略去 ZooKeeper 分支
+if (_selectedTemplate == DockerTemplate.Kafka)
+{
+    await new ClusterLabWindow(
+        new WUWAScope.Docker.KafkaLab(),
+        "kafka-kraft-isr-v1",
+        ClusterLabPresentation.Kafka).ShowDialog(this);
+    return;
+}</code></pre>
+<ol>
+<li><strong>誰來執行？</strong>第一個引數是具體物件。它負責準備容器設定、發出命令、解析服務回應。這種負責把共用操作翻譯成各系統命令的物件叫轉接器（adapter）。</li>
+<li><strong>這是哪個實驗？</strong>第二個引數是範本識別碼。同一種 Kafka 實驗重做兩次，範本識別碼一樣，但兩次部署有各自的 run ID。拿到這個字串後，視窗不需要再靠它查找或載入類別。</li>
+<li><strong>畫面長什麼樣子？</strong>第三個引數是 <a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/desktop/WUWAScope.App/Views/ClusterLabPresentation.cs#L31-L102">ClusterLabPresentation</a>，提供按鈕文字、拓撲配置、操作期限與證據說明。Redis 顯示一主兩副本，Kafka 顯示三個並列的 broker。</li>
+</ol>
+<p>在 <a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/desktop/WUWAScope.App/Views/ClusterLabWindow.axaml.cs#L39-L76">ClusterLabWindow 建構函式</a> 中，<code>_lab = lab</code> 留下實際執行工作的物件，<code>Write.Content = _presentation.WriteLabel</code> 更新按鈕文字。這就是建構函式注入：由建立視窗的一方決定要交給它哪個實作。只修改 <code>WriteLabel</code> 會改變按鈕名稱，執行時仍會呼叫原先傳入的物件。</p>
+<h3>六個選項，三條視窗路徑</h3>
+<pre><code>DockerLabWindow.OnOpenPreview
+├─ TaskScheduling → TeachingWindow → TeachingRun
+├─ Etcd           → EtcdWindow     → EtcdRun
+└─ 其餘四種       → ClusterLabWindow(IClusterLab lab, …)
+                   ├─ Redis     → RedisLab
+                   ├─ ZooKeeper → ZooKeeperLab
+                   ├─ Kafka     → KafkaLab
+                   └─ Hdfs      → HdfsLab</code></pre>
+<p>教學排程會把 worker 編號與工作時間傳給 <a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/desktop/WUWAScope.App/Views/TeachingWindow.axaml.cs#L26-L42">TeachingWindow</a>，在視窗內建立 <code>TeachingRun</code>。etcd 也有自己的視窗與選主檢查流程。只有另外四套系統共用 <code>IClusterLab</code> 介面。六套系統往下一層都會使用 <code>ComposeRun</code> 管理各自的 Docker 專案。</p>
+<p><strong>已經在跑 Redis，想換 Kafka 怎麼做？</strong> 在 Redis 視窗按 <strong>Stop &amp; clean up</strong>，確認清理完成後關閉視窗。<code>await …ShowDialog(this)</code> 此時才返回，原本的選擇頁又能操作。接著選 Native Kafka，按 Open Kafka window…，再按 Deploy locally。新視窗持有一個全新的 <code>KafkaLab</code>，有自己的專案與容器。原有的 Redis 資料不會自動轉進 Kafka。</p>
+<h3>為什麼開了視窗，Docker 還看不到容器？</h3>
+<p>共用視窗建立時，<code>BuildTopology()</code> 先用 <code>_lab.Services</code> 產生節點按鈕，所以尚未部署就看得見三張卡片。<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/desktop/WUWAScope.App/Views/ClusterLabWindow.axaml.cs#L165-L195">計時器與部署處理器</a>有一道關卡：只有 <code>_deployed &amp;&amp; !_busy</code> 才會定期查詢。按下 Deploy locally，<code>OnDeploy</code> 才依序執行以下步驟：</p>
+<pre><code>await _lab.DeployAsync(progress, token);
+_deployed = true;
+SetEvent("Action", "Deploy", "Adapter reported deployment ready.");
+await ObserveCoreAsync("After deploy", token);</code></pre>
+<p>如果是 Kafka，第一行進入 <a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/KafkaLab.cs#L35-L97">KafkaLab.DeployAsync</a>，準備三個 broker、啟動專案，建立主題並等待副本同步。換成 Redis，就進入 <a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/RedisLab.cs#L25-L61">RedisLab.DeployAsync</a>，準備主節點與兩個副本。兩者都要等各自的就緒條件滿足，視窗才把 <code>_deployed</code> 設成 true。</p>
+</section>
+<section id="dispatch">
+  <h2>同一顆寫入按鈕，為什麼會執行不同程式碼？</h2>
+  <p>假設你在輸入框填了 <code>hello</code>。<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/desktop/WUWAScope.App/Views/ClusterLabWindow.axaml#L57-L62">ClusterLabWindow.axaml</a> 把 Write 的 Click 事件交給 <a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/desktop/WUWAScope.App/Views/ClusterLabWindow.axaml.cs#L197-L233">OnWrite</a>。它先進入 <code>RunOperationAsync</code>，檢查當前實驗步驟和輸入值，再把 <code>Value.Text</code> 讀到的字串交給轉接器。</p>
+  <p><code>ClusterLabWindow</code> 只認識 <code>IClusterLab</code>：它約定有 <code>WriteAsync</code>、<code>ReadAsync</code>、<code>StopAsync</code> 等操作（<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/ClusterLab.cs">介面定義</a>）。按鈕事件的同一行 <code>_lab.WriteAsync(value, token)</code> 因執行期物件而分派到不同實作：Redis 跑 <code>RedisLab.WriteAsync</code>，Kafka 跑 <code>KafkaLab.WriteAsync</code>。這是 C# 介面多型，不是 UI 裡堆滿服務判斷。</p>
+  <pre><code>// ClusterLabWindow.axaml.cs：OnWrite
+var outcome = await _lab.WriteAsync(value, token);</code></pre>
+  <p><a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/RedisLab.cs">RedisLab.cs</a> 把寫入固定送到主要節點：以 <code>redis-cli SET</code> 寫入本次 run 專屬的 key，並要求回覆為 <code>OK</code>，否則當作失敗。<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/KafkaLab.cs">KafkaLab.cs</a> 則先確認 ISR（同步中的副本集合）符合當下可用數量，再挑一個正在運作的 broker；它透過 <code>kafka-console-producer.sh</code>、<code>acks=all</code> 送出一筆記錄，並檢查 offset 增一且讀回內容吻合。兩者同樣回傳操作結果文字給視窗，但實際操作的是不同系統 API。</p>
+  <p>Kafka 送入文字還會走 Docker 共用命令層：<code>KafkaLab</code> 呼叫 <code>ComposeRun.ExecWithInputAsync</code>，底層接到 <code>DockerCommand.ComposeExecWithInputAsync</code>，把標準輸入與固定命令交給 Docker Compose 執行（<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/DockerProject.cs">DockerProject.cs</a>）。因此桌面程式負責協調與呈現，容器內既有 Kafka 工具負責產生記錄；Redis 則用 Compose exec 執行 redis-cli。</p>
+  <p>例如 <code>hello</code> 在 Redis 的 SET 命令中直接作為值傳入；<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/KafkaLab.cs#L161-L181">KafkaLab.WriteAsync</a> 則將 UTF-8 位元組轉成 Base64 字串 <code>aGVsbG8=</code>，附加換行交給 producer。這個換行告訴命令列工具一筆記錄到哪裡結束。桌面驗證時會用讀回解碼後的文字比對原始輸入。</p>
+  <h3>服務的結果怎麼回到畫面？</h3>
+  <p>寫入成功後，事件處理器記錄結果並呼叫 <code>ObserveCoreAsync</code>。它透過 <code>_lab.ObserveAsync(token)</code> 取得各節點的 <code>LabNode</code> 快照，更新觀測事件，再由 <code>Render()</code> 更新卡片與詳細資料。寫入成功和每個副本都已同步，需要各自取得證據。</p>
+  <h3>選取一個節點，寫入就會送到它嗎？</h3>
+  <p>看方法簽章就能找到線索。<strong>Read</strong> 用 <code>RequireSelection()</code> 取得服務名稱，再呼叫 <code>ReadAsync(service, token)</code>。在 Redis，這決定向哪個實例讀取；在 Kafka，只決定用哪個 broker 作為連進叢集的入口。<strong>Stop</strong> 也把選取的服務交給轉接器，但須通過 <code>CanStop</code> 和容器狀態等檢查，例如 Redis 實驗只允許停止副本。</p>
+  <p>反過來看 <code>WriteAsync(value, token)</code>，它根本沒有接收節點名稱的參數。即使點選 Redis 副本，寫入仍送往主節點。這是「選取系統」和「選取節點」的差別：前者決定整個視窗使用的物件，後者只影響需要服務名稱的操作。</p>
+  <p>這些呼叫都以 <code>async</code>/<code>await</code> 執行；視窗用逾時的 <code>CancellationToken</code>、忙碌狀態和操作序列化，避免輪詢與手動操作同時改動同一 run。按取消或關窗時會取消進行中的工作並等待它結束。<strong>Stop &amp; clean up</strong> 呼叫該 adapter 的 <code>CleanupAsync</code>；直接關閉也會先清理本次 run，最後釋放 adapter。清除範圍屬於 run，而不是把所有容器一概刪掉。相關流程見同一份 <a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/desktop/WUWAScope.App/Views/ClusterLabWindow.axaml.cs">視窗程式碼</a>。</p>
+</section>
+
 <section id="objects">
-  <h2>從按鈕一路追到真正的節點：C# 物件各自負責什麼</h2>
+  <h2>另一條分支：為什麼 etcd 有自己的視窗？</h2>
+  <p>切到 etcd，問題從「哪個類別實作 WriteAsync」變成「停止 Leader 之後，誰負責判斷實驗結果」。假設三個成員中，etcd-2 是 Leader。你要驗證它停止後叢集還能寫入，就得把 Docker 的停止結果、存活成員的回報與客戶端的寫入結果分開處理。</p>
   <p>先看一個容易忽略的細節：開啟 Native etcd 視窗時，三張卡片已經存在，Docker 卻還沒啟動任何成員。這時候 C# 已經知道三個服務將叫什麼名字，但還不知道它們的成員 ID，更不知道誰會當選。</p>
 <figure>
 <figcaption>圖 1　同一個 EtcdRun，兩條不同的操作路徑</figcaption>
@@ -180,8 +276,9 @@ docker ps -a --filter "label=com.docker.compose.project=$run" `
 <li><strong>保留紀錄，清理環境。</strong>查看三項檢查各自引用的事件，按 <strong>Stop &amp; clean up</strong>。再用相同篩選條件查容器，這次應該沒有資料列。Windows 上的實驗紀錄仍可在 <code>%LOCALAPPDATA%\WUWAScope\etcd-evidence</code> 找到。</li>
 </ol>
 <p>如果在停止後失去觀測資料，先看檢查結果標的是 <strong>Failed</strong> 還是 <strong>Inconclusive</strong>。前者表示本次觀測不符合條件；後者表示缺少足以判斷的證據。即使事後看到三個容器都恢復正常，也無法補回中間錯過的選舉過程。</p>
-<h3>回到最初那個問題</h3>
-<p>當你只看到兩個容器還在跑，能下的結論就到這裡。等兩個成員回報同一個新 Leader，才多了一份領導權轉移的證據。等客戶端把新值寫入再讀回，才知道這次請求確實成功。往後在任何一張監控畫面上看到綠燈，都可以先問：<strong>這個狀態是誰回報的？它回答了哪個問題？</strong></p>
+<h3>用三個中斷點看見系統切換</h3>
+<p>想直接從程式驗證開頭的問題，可以用偵錯器啟動桌面專案。先在 <code>OnTemplateChanged</code> 呼叫 <code>UpdateTemplateView()</code> 的位置停下，看 <code>_selectedTemplate</code>；再停在 <code>OnOpenPreview</code>，看即將建立哪個類別；最後停在 <code>ClusterLabWindow.OnWrite</code> 的 <code>await _lab.WriteAsync(value, token)</code>，檢查 <code>_lab.GetType().Name</code>。</p>
+<p>分別用 Redis 與 Kafka 走一次，最後一個中斷點會停在同一行，但偵錯器裡的物件型別分別是 <code>RedisLab</code> 和 <code>KafkaLab</code>。按「逐步執行進入」就能看到兩條路徑分開。這也解釋了為什麼搜尋「Write latest record」只會找到畫面設定，想找真正送出訊息的程式碼，要從 <code>_lab</code> 的實際型別追下去。</p>
 <h3>延伸閱讀</h3>
 <ul>
 <li><a href="https://docs.docker.com/compose/how-tos/networking/">Docker Compose 網路與服務名稱解析</a></li>

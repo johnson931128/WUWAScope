@@ -7,6 +7,13 @@ a{color:var(--blue);text-underline-offset:.23em;text-decoration-thickness:1px;ov
 header a,nav a{text-decoration:none}
 a:hover{text-decoration:underline}
 .hero{padding:3.5rem 0 2rem;border-bottom:1px solid var(--line)}
+#choices{display:flex;flex-wrap:wrap;gap:.45rem}
+#choices button{font:inherit;font-weight:600;color:#20446e;border:1px solid #b6c9e5;background:white;padding:.15rem .75rem;border-radius:6px;cursor:pointer}
+#choices button[aria-pressed=true]{background:var(--blue);color:white;border-color:var(--blue)}
+#choices button:hover{border-color:var(--blue)}
+#calls{margin-bottom:.7rem}
+#calls code{display:block;background:none;padding:0;font-size:.91rem}
+#calls a{display:inline-block;margin-top:.4rem}
 .label,nav strong,figcaption{color:var(--blue);font-weight:700;font-size:.85rem}
 .label{letter-spacing:.09em;margin:0}
 h1,h2,h3{line-height:1.45;text-wrap:balance}
