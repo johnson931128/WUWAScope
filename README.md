@@ -6,6 +6,8 @@
 
 **Explore distributed algorithms and operate distributed systems in Docker**
 
+[Docker Lab architecture walkthrough (Traditional Chinese)](https://johnson931128.github.io/WUWAScope/)
+
 [Run locally](#run-locally) · [Simulate a failure](#try-a-failure) · [Try Docker](#try-a-real-worker-failure) · [Scenarios](#simulation-catalog) · [Roadmap](#roadmap)
 
 </div>

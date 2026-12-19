@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>按下「停止 Leader」之後：C#、Docker 與分散式系統如何協作｜WUWAScope</title>
+<meta name="description" content="追蹤 WUWAScope 從 C# 物件、Docker Compose 到 etcd 重新選主的完整呼叫路徑，對照 Redis、ZooKeeper、Kafka、HDFS 與教學排程服務的操作和證據。">
+<link rel="stylesheet" href="article.css">
+<body id="top">
+<header><b><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 23 16 6 26 23Z" fill="none" stroke="#2458cc" stroke-width="2"/><g fill="#2458cc"><circle cx="6" cy="23" r="4"/><circle cx="16" cy="6" r="4"/><circle cx="26" cy="23" r="4"/></g></svg>WUWAScope</b><a href="https://github.com/johnson931128/WUWAScope">GitHub 專案 ↗</a></header>
+<main>
+<div class="hero">
+<p class="label">DOCKER LAB　 /　 架構筆記 01</p>
+<h1>按下「停止 Leader」之後</h1>
+<p class="sub">從 C# 物件追到 Docker 容器，看懂分散式系統如何協作</p>
+<p class="meta">WUWAScope　·　.NET 10 / Avalonia　·　程式版本 <a href="https://github.com/johnson931128/WUWAScope/tree/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc">d16c274</a></p>
+</div>
+<div class="layout">
+<nav aria-label="文章目錄">
+<strong>文章目錄</strong>
+<a href="#objects">01　C# 物件與程序</a>
+<a href="#deploy">02　從部署到啟動</a>
+<a href="#observe">03　讀懂節點狀態</a>
+<a href="#failure">04　停止 Leader</a>
+<a href="#teaching">05　追蹤任務重試</a>
+<a href="#native">06　四種原生系統</a>
+<a href="#practice">07　動手比對證據</a>
+</nav>
+<article>
+<p class="lead">假設畫面上有三台 etcd，現在的 Leader 是 <code>etcd-2</code>。你選中它，按下 <strong>Stop selected leader</strong>。片刻後，Docker 顯示它已停止，另外兩台還在執行。這時候，你敢說叢集已經能接受下一筆寫入了嗎？</p>
+<p>要回答這個問題，得找三個地方拿資料。Docker 知道哪個容器停了；etcd 成員知道自己認得的 Leader 是誰；客戶端可以實際寫入一個值，再讀回來。三份答案可能在不同時間到達。WUWAScope 的 C# 程式負責把它們對回同一次實驗。</p>
+<p>如果你用過 Algorithm Lab，可以先想想兩個實驗室裡的「暫停」。模擬時，C# 引擎能把時鐘停在某一張選票送出的瞬間。在 Docker Lab，即使桌面暫時收不到資料，容器裡的程序仍有自己的時鐘，可能早已選完下一任 Leader。接下來我們沿著一次實際的程式呼叫路徑，看看這個差異如何影響畫面上的每一個判斷。</p>
+<section id="objects">
+  <h2>從按鈕一路追到真正的節點：C# 物件各自負責什麼</h2>
+  <p>先看一個容易忽略的細節：開啟 Native etcd 視窗時，三張卡片已經存在，Docker 卻還沒啟動任何成員。這時候 C# 已經知道三個服務將叫什麼名字，但還不知道它們的成員 ID，更不知道誰會當選。</p>
+<figure>
+<figcaption>圖 1　同一個 EtcdRun，兩條不同的操作路徑</figcaption>
+<div class="arch">
+<div class="wide">Avalonia 桌面　·　EtcdExperimentViewModel<br>↓<br><b>EtcdRun</b></div>
+<div>↓<br><b>ComposeRun</b><br>Docker CLI → Engine<br>啟動、終止、查容器</div>
+<div>↓<br><b>HttpClient</b><br>127.0.0.1:動態埠<br>查成員、讀寫資料</div>
+<div class="wide cluster">容器生命週期 ↓　　　↓ 用戶端埠 2379
+<div class="nodes"><b>etcd-1</b> ↔ <b>etcd-2</b> ↔ <b>etcd-3</b></div>
+成員彼此通訊 · Compose 網路 · 2380</div>
+</div>
+<small>左右兩路都能回傳結果。下方列出同一個叢集的三個成員，每一對成員都能直接通訊。</small>
+</figure>
+  <h3>按鈕事件、實驗狀態與畫面不是同一個物件</h3>
+  <p>Avalonia 是這個專案用來製作桌面介面的框架。視窗建立兩個關鍵物件：<code>EtcdRun</code> 是轉接器（adapter），把「部署」、「停止 Leader」等操作翻成 Docker 命令和 etcd 請求；<code>EtcdExperimentViewModel</code> 則保存使用者選擇、最近觀察、實驗步驟和證據。兩者都由視窗呼叫。點選卡片時，視窗只把服務名稱交給 ViewModel，再更新右側詳細資料。</p>
+  <pre><code>_run = new EtcdRun();
+_vm = new EtcdExperimentViewModel(
+    _run.Id, _run.Key, EtcdExperimentViewModel.DefaultEvidenceFolder);</code></pre>
+  <p>這段初始化來自 <a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/desktop/WUWAScope.App/Views/EtcdWindow.axaml.cs#L31-L44">EtcdWindow 建構函式</a>。三者之間是明確的物件持有關係：Window 持有 run 與 ViewModel；卡片字典保存服務名稱到 UI 元件的對應；ViewModel 不持有 Docker 物件，原始碼註解也說明它只接收 adapter 呼叫結果。如此一來，證據判定能獨立於 Docker 命令，而呈現邏輯也不必直接解析 etcd 的 HTTP 回應。</p>
+  <p>實驗建立時，run ID 和鍵值已固定下來：鍵值路徑包含這次 run ID，因此兩次實驗不會共用同一個 baseline key。節點服務名稱則是 <code>etcd-1</code>、<code>etcd-2</code>、<code>etcd-3</code>。它們是 Compose 服務名稱，不是程式語言裡的 C# 節點物件，也不是使用者能指定的永久領導者。etcd 透過協定選出 leader，UI 只呈現各成員回報的角色。</p>
+  <p>這些界線很重要：卡片被選取是 UI 選取狀態；<code>EtcdNode</code> 是某一次觀察取得的資料記錄；容器則是 Docker 管理的執行環境；Raft 成員與 leader 是 etcd 自己維護的協定狀態。若把它們都叫成「node」，很容易誤以為移動或點選畫面上的盒子就能改變叢集成員關係。</p>
+</section>
+
+<section id="deploy">
+  <h2>Deploy 不只是啟動三個容器：Compose、網路與兩種位址</h2>
+  <h3>從部署步驟找到 Docker 的責任邊界</h3>
+  <p>按下 <strong>Deploy locally</strong> 後，視窗先更新 ViewModel 的部署狀態，再非同步呼叫轉接器。<code>await</code> 讓畫面在等待期間仍能處理其他事件，例如顯示下載進度。部署完成後才會啟動觀察計時器。</p>
+  <pre><code>await _run.DeployAsync(progress, token);
+_vm.CompleteDeploy();
+_live = true;
+_timer.Start();</code></pre>
+  <p>事件流程見 <a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/desktop/WUWAScope.App/Views/EtcdWindow.axaml.cs#L471-L500">EtcdWindow.OnDeploy</a>；實際部署則在 <a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/EtcdRun.cs#L38-L88">EtcdRun.DeployAsync</a>。adapter 先取得本機 Docker endpoint，必要時拉取固定版本的 etcd image，接著組出三個 Compose service 設定。每個容器執行 etcd 程式，設定名稱、資料目錄、client 與 peer 位址，以及一致的 initial cluster 清單。這裡的 initial cluster 是首次建立叢集的設定，不等於部署後由使用者指定誰當 leader。</p>
+  <p>Docker Compose 可視為把一份服務描述交給 Docker 的工具：它建立並啟動容器，也讓同一 Compose project 的服務能用服務名稱互相尋址。WUWAScope 為每次執行生成獨立 ID，並以它作為 project 名稱；Compose 設定與執行中繼資料寫在本機該 run 的資料夾。每個 etcd 成員的 peer URL 使用類似 <code>http://etcd-1:2380</code> 的容器網路位址。這個名稱在 Compose 建立的內部網路中解析，適合容器彼此通訊，並非 Windows 主機上瀏覽器可直接使用的網址。</p>
+  <p>反過來，桌面程式要對成員送出 client API 請求，就需要主機可以到達的位址。部署設定只把容器的 2379 client port 綁定到 <code>127.0.0.1</code> 上由 Docker 分配的臨時埠；adapter 查回實際埠號，然後以 <code>http://127.0.0.1:&lt;port&gt;</code> 發送 HTTP 請求。也就是說，容器間用 Compose DNS 與容器埠；C# 桌面程式用 loopback 主機位址與發布埠。這是「容器 port」和「主機 port」的差別，不是同一個埠在兩處必然相同。</p>
+  <p><a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/ComposeRun.cs#L171-L216">ComposeRun 的生命週期方法</a>呈現了另一個重要責任：它擁有一個 run-scoped Compose project、Compose 檔案、本機中繼資料與 run lock。啟動使用指定 project ID 和設定檔執行 Compose；停止單一服務採用 Compose 的 kill，重新啟動採用 start。容器的可寫層在停止後仍保留，因此重啟原容器時資料仍在；清理才移除該 run 專屬的 Docker 資源。Native etcd 使用固定的共用 image，不會把共用 image 當成這次 run 專屬資產。</p>
+  <h3>究竟是哪一行 C# 啟動 Docker？</h3>
+  <p>這裡的映像檔（image）可想成一份打包好的程式與執行環境。三個容器共用 <code>quay.io/coreos/etcd:v3.6.18</code> 這份映像檔，啟動後各有自己的程序和可寫資料層。把三個服務的設定寫入 <code>compose.json</code>，是準備部署；讓 Docker 讀取設定、建立容器，才是實際部署。</p>
+  <pre><code>return DockerCommand.RunAsync(token, metadata.Endpoint,
+    ["compose", "-p", Id, "-f", _composeFile, .. args]);</code></pre>
+  <p>這是 <a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/ComposeRun.cs#L271-L277">ComposeAsync</a> 的最後一步。<code>-p</code> 限定專案，<code>-f</code> 指定設定檔，<code>.. args</code> 把這次操作的參數展開。部署傳入 <code>up -d --no-build --pull never</code>，讓容器在背景執行，直接使用前面準備好的映像檔。換成 <code>kill etcd-2</code>，相同的專案和設定檔就能定位到要終止的服務。</p>
+  <p>再往下看 <a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/DockerProject.cs#L71-L122">DockerCommand</a>，它用 <code>ProcessStartInfo.ArgumentList</code> 逐一傳入參數，透過 <code>Process.Start</code> 啟動本機 Docker 命令列工具（CLI），同時讀取標準輸出與錯誤輸出，等待命令結束。真正建立和維持容器的是 Docker Engine。因此 CLI 執行完畢後，三個 etcd 程序仍在執行。</p>
+  <p>此時 Docker 的 <code>running</code> 只代表容器正在執行。轉接器還要反覆查詢三個服務，直到它們回報相同的叢集 ID、三個不同的成員 ID、全員具投票資格，且對 Leader 有一致回報，才算部署完成。</p>
+</section>
+
+<section id="observe">
+  <h2>觀察與證據：畫面能說什麼，也必須承認不知道什麼</h2>
+  <h3>週期性讀取不是封包追蹤</h3>
+  <p>部署完成後，視窗的 timer 每秒觸發一次。UI 先依現有 ViewModel 狀態更新，再在沒有其他操作進行時呼叫 <code>ObserveAsync</code>。adapter 分別讀取 Docker 的容器狀態和 etcd 的服務狀態；後者包括 maintenance status 的 cluster/member/leader ID 與 revision，以及 member list 中此成員是否為投票者。這些資料是取樣觀察，不是 etcd 內部每一則 Raft 訊息、投票或精確選舉時間的完整紀錄。</p>
+  <pre><code>var nodes = await _run.ObserveAsync(timeout.Token);
+_vm.ApplyObservation(nodes, DateTimeOffset.UtcNow);</code></pre>
+  <p>此路徑可在 <a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/desktop/WUWAScope.App/Views/EtcdWindow.axaml.cs#L404-L439">觀察計時器與錯誤處理</a>及 <a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/EtcdRun.cs#L90-L104">adapter 的 ObserveAsync</a>核對。當 Docker 狀態讀取失敗，程式仍嘗試讀服務 API，兩類觀察不會互相冒充。若容器已回報停止，adapter 不會再對該成員送 etcd 請求，而是保留 Docker 的狀態並將協定資料留空。</p>
+  <p>時間戳記也不是裝飾。ViewModel 以最近一次成功觀察時間計算資料年齡；超過四秒會標為 stale（過期），請求失敗或缺值則呈現未知，而不是把「沒有收到回報」直接寫成「節點已死亡」。例如 Docker 回報容器 running，但 etcd 請求逾時，合理描述是「容器仍運行，服務觀察失敗」，而不是宣稱它健康。反之，容器狀態讀不到時，若 etcd API 尚可回答，也不能把 Docker 狀態猜成 running。</p>
+  <p>這個區分在分散式系統中特別關鍵。故障偵測通常只根據逾時或缺少回覆推論成員不可用；網路延遲、主機負載或 API 異常，都可能造成相同表象。WUWAScope 的 Native etcd 視窗不把推論包裝成直接量測：它展示回報內容、觀察時間、錯誤與狀態來源。觀察的先後只代表本機收集順序，不代表 Raft 訊息的全域因果順序。</p>
+  <h3>從一筆回應讀出三種身分</h3>
+  <p>假設有一筆簡化的觀察如下。字母是為了便於閱讀而代換的識別碼，並非實測紀錄。</p>
+  <pre><code>Service   Container   ClusterId   MemberId   LeaderId   Revision
+etcd-1    running     X           A          B          17
+etcd-2    running     X           B          B          17
+etcd-3    running     X           C          B          16</code></pre>
+  <p>先比 <code>ClusterId</code>，確認三份資料屬於同一叢集。再看每列的 <code>LeaderId</code>，三者都指向 B；對照第二列的 <code>MemberId</code>，就知道 B 是 etcd-2。最後才看 <code>Revision</code>：它是鍵值儲存的邏輯版本，和選舉任期（term）是兩件事。第三列比其他兩列小，可能反映取樣先後或資料進度差異，光靠這張表無法斷定原因。</p>
+  <p>ViewModel 為事件編號，並讓每項檢查引用相關事件。以領導權轉移為例，連續觀測到符合條件的新 Leader 就能判定 <strong>Passed</strong>；觀測完整但直到期限都未達標為 <strong>Failed</strong>；若存活成員的回報中途缺漏，就可能只能判定 <strong>Inconclusive</strong>。這些事件隨同實驗識別碼、映像檔版本與操作結果，保存於 <code>%LOCALAPPDATA%\WUWAScope\etcd-evidence</code>。</p>
+</section>
+
+<section id="failure">
+  <h2>停止 leader 之後：從容器故障到 Raft 選舉，再到可驗證的重返</h2>
+  <p>先寫入一個作為基準的值（baseline），再選取三個成員一致回報的 Leader，按下 <strong>Stop selected leader</strong>。為什麼還要重查一次？因為從你看到畫面到按下按鈕，Leader 可能已經換了。轉接器會重新確認三個成員都在執行、身分與部署時相符、都有投票資格，並且仍一致指向你選取的成員。若檢查失敗，程式會拒絕送出終止命令。</p>
+<figure>
+<figcaption>圖 2　以 etcd-2 為原 Leader 的一次成功路徑</figcaption>
+<div class="scroll" tabindex="0" role="region" aria-label="停止與復原時序圖，可橫向捲動">
+<svg viewBox="0 0 680 430" role="img" aria-label="桌面再次核實 Leader，請 Docker 終止 etcd-2，向存活成員確認新 Leader 並驗證讀寫，最後重啟原容器並核對身分與版本。">
+<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0 6 3 0 6Z" fill="#2458cc"/></marker></defs>
+<g text-anchor="middle" font-weight="bold"><text x="65" y="25">C# 桌面</text><text x="266" y="25">Docker</text><text x="425" y="25">etcd-2</text><text x="602" y="25">etcd-1、etcd-3</text></g>
+<path stroke="#b4c4dc" stroke-dasharray="4 4" d="M65 36V420 M266 36V420 M425 36V420 M602 36V420"/>
+<g fill="none" stroke="#2458cc" stroke-width="1.6" marker-end="url(#arrow)">
+<path d="M65 75H602"/><path d="M65 114H266"/><path d="M266 153H425"/><path d="M65 232H602"/><path d="M602 273H65"/><path d="M65 314H602"/><path d="M65 355H266"/><path d="M266 355H425"/><path d="M65 397H425"/>
+</g>
+<g text-anchor="middle"><text x="330" y="65">重新查詢三個成員，確認 Leader 與部署身分</text><text x="165" y="105">compose kill etcd-2</text><text x="345" y="144">終止程序</text>
+<rect x="355" y="170" width="306" height="32" rx="5" fill="#dcf4ea"/><text x="508" y="191">存活成員自行選舉（內部過程示意）</text>
+<text x="330" y="224">輪詢存活成員</text><text x="330" y="265">兩者回報同一位新 Leader</text><text x="330" y="306">讀取舊值、寫入新值並讀回</text><text x="165" y="346">compose start etcd-2</text><text x="345" y="346">啟動原容器</text><text x="245" y="389">重新取得映射埠後，核對成員 ID 與 revision</text></g>
+</svg>
+</div>
+<small>時間由上往下。選舉與輪詢可能同時進行；圖中省略部分回應，箭頭間距不代表耗時。這是操作示意，沒有擷取 Raft 封包。</small>
+</figure>
+  <h3>把故障請求、服務反應與客戶端結果分開</h3>
+  <p>停止容器只造成該 etcd 程序暫時不可用；它並未把成員從叢集設定中移除。三成員叢集中，剩下兩個投票者仍構成多數派。它們透過 Raft 的逾時與選舉機制，可能選出新的 leader；WUWAScope 不會指定是哪一個，也不會聲稱從輪詢資料看見每一張投票。視窗從停止完成時起，最多等待 30 秒，檢查兩個存活成員是否都回報同一位新 leader。</p>
+  <pre><code>await _run.StopLeaderAsync(target.Service, token);
+_vm.CompleteStop(DateTimeOffset.UtcNow);
+// 略去提示文字與畫面更新
+await ObserveOnceAsync();</code></pre>
+  <p>UI 的操作呼叫與 adapter 的安全重查分別見 <a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/desktop/WUWAScope.App/Views/EtcdWindow.axaml.cs#L542-L576">OnStop</a>和 <a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/EtcdRun.cs#L128-L177">StopLeaderAsync</a>。使用者請求、Docker 停止結果、後續成員回報是三種不同證據。若停止操作取消、失敗或目標在操作期間改變，系統會補做一次新觀察（若可行），並把相關檢查標為 Inconclusive，而不是把「按了按鈕」當成故障已發生。</p>
+  <h3>新 Leader 有了，舊資料還在嗎？</h3>
+  <p>按下 <strong>Verify after failover</strong>，程式先從存活成員讀取原值，再寫入不同的新值並讀回。假如基準值是 <code>blue</code>，新值是 <code>green</code>，只讀到 green 會漏掉一個問題：在寫入 green 之前，原來的 blue 是否還讀得到？因此程式會先查舊值。<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/EtcdRun.cs#L106-L126">PutAsync</a> 也會核對寫入回應的版本與讀回版本。這些檢查讓畫面可以分開回答「是否換了 Leader」和「是否能繼續讀寫」。</p>
+  <p>最後按 <strong>Restart stopped member</strong>，Docker 重新啟動原容器。轉接器會再查一次主機上的連接埠，因為 Docker 可能分配不同的臨時埠。視窗等待最長 30 秒，觀察成員是否以原本的成員 ID、叢集 ID 回來，且 revision 至少追上重啟前這次實驗觀察到的最高值。</p>
+  <h3>收尾只清理這一次 run</h3>
+  <p>按下 <strong>Stop &amp; clean up</strong> 或關閉有部署資源的視窗時，程式停止觀察計時器，等待進行中的操作結束或取消，再透過 <code>ComposeRun</code> 清理。它用保存的實驗資訊、Compose 專案 ID 與設定檔定位資源，移除這次實驗的容器、網路與專屬儲存卷。共用的 etcd 映像檔與已保存的證據會留下來。若清理遭取消或失敗，可以從 Docker Lab 的 <strong>Interrupted runs</strong> 找回這次部署，確認身分後再清理。</p>
+  <p>因此，完整的因果鏈不是「按下停止，就看到新 leader」：先有一個被驗證的 baseline；再有對指定容器的停止請求與 Docker 結果；然後從存活成員的 API 觀察領導權回報；再用客戶端讀寫檢驗服務；最後觀察原成員重新加入，並清理本次 run。每個環節都有各自的來源、期限與可能缺口。把它們拆開，初學者才能分辨 Docker 的程序生命週期、etcd 的 Raft 成員狀態，以及 C# 桌面程式真正量到的證據。</p>
+</section>
+<section id="teaching">
+  <h2>Teaching：C# 如何操作真正跑在 Docker 的程序</h2>
+  <p>先分清「模擬」與「教學服務」：模擬器在同一個 C# 程序內推進虛擬時間；Teaching Task Scheduling 則由桌面程式建立一個 Compose 專案，在 Docker 裡啟動 client、coordinator 和一至六個 worker。容器是隔離的程序環境，不是分散式演算法本身。這些服務也以 C# 撰寫，但彼此透過 HTTP 交換訊息；桌面不是代替它們執行工作，而是部署、送出操作並觀察結果。<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/TeachingRun.cs#L28-L67">TeachingRun 部署與 readiness</a>、<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/systems/task-scheduling/Program.cs#L11-L48">client/coordinator HTTP 路由</a></p>
+  <p><code>TeachingRun</code> 先檢查本機 Docker，再為本次 run 產生專屬 image 標籤、Compose 設定及 run ID；Compose 只把 client 的 8080 port 綁到本機 loopback 的隨機 port，其他服務在私有網路以服務名稱互找。桌面透過 client 的 <code>/submit</code> 送工作，並輪詢 <code>/state</code>；它不會直接呼叫 coordinator 的內部端點。啟動成功也不代表可用：部署流程等候所有 worker 出現在 coordinator 的 online 清單，逾時則不能假稱 ready。</p>
+  <p>選 <strong>Submit &amp; crash worker</strong> 時，桌面先送工作，等協調者回報哪個 worker 正在執行，再檢查它是否屬於本次部署。若工作結束得太快，介面會記錄 <code>Fault missed</code>。下面是<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/desktop/WUWAScope.App/Views/TeachingWindow.axaml.cs#L370-L396">確認目標之後的程式碼</a>，其中 <code>id</code> 來自這次觀測：</p>
+  <pre><code>await _run.ChangeWorkerAsync(id, true, token);
+_stopped.Add(id);
+Log($"Docker stopped the container for {id}.");
+WatchFault(id, target.Job, target.Attempt);
+await Observe(token, readContainers: true);</code></pre>
+  <p>第二個參數 <code>true</code> 表示要讓 worker 故障。<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/TeachingRun.cs#L81-L85">ChangeWorkerAsync</a> 把 <code>!crash</code> 傳給 <code>SetServiceRunningAsync</code>，最後執行 <code>compose kill</code>。即使桌面已在 <code>_stopped</code> 記下它，協調者仍可能認為它在線上。</p>
+  <p>原因在於 worker 約每 350 毫秒送一次心跳，協調者每 250 毫秒檢查一次，用單調時鐘計算距離上次心跳經過多久，逾三秒才判定逾時。若 worker-1 正在處理第一筆工作 J1 的第一次嘗試 A1，協調者會將工作重新排隊，讓另一個健康的 worker 領取 A2。</p>
+  <p>收到結果時，協調者會核對工作、嘗試編號、worker 的工作階段與目前負責人，過期或重複的 A1 不能覆蓋已接受的結果。這解釋了「只接受一次」和「只執行一次」的差別：A1 可能已經算完，只是回覆太晚，A2 又把同一件事算了一遍。參見<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/systems/task-scheduling/Program.cs#L50-L117">心跳與完成回報</a>、<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/systems/task-scheduling/Program.cs#L124-L258">排程、逾時與拒絕舊結果</a>。</p>
+  <p>協調者只保留最近 300 筆事件。桌面每次取得快照後，會透過 <a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/RunJournal.cs#L1-L57">RunJournal</a> 合併事件，另外記下桌面操作。假如兩次取樣之間發生太多事情，事件編號可能出現缺口。這時就算紀錄裡只看見一次接受結果，也不能排除遺漏的區段中還有另一次。離線重看可以檢視當時留下的紀錄，無法還原漏掉的部分。</p>
+</section>
+
+<section id="native">
+  <h2>Native：同一套 C# 外殼，操作不同語言的分散式系統</h2>
+  <p>Native 並非把 Redis、ZooKeeper、Kafka 或 HDFS 改寫成 C#。桌面仍用 ComposeRun 管理本次專屬的容器、網路、啟停與清理；每個 adapter 則以對應系統支援的命令或 API 實際讀寫資料、檢查 readiness，再將回應整理成節點觀察。共享的 <code>IClusterLab</code> 僅統一部署、觀察、停止／重啟、讀寫和清理介面；各系統的規則仍留在自己的 adapter。容器的 <code>running</code>、服務自述的角色，以及客戶端操作成功，是三種不同證據。<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/ClusterLab.cs#L3-L20">共享介面</a>、<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/ComposeRun.cs#L1-L80">ComposeRun lifecycle</a></p>
+  <h3>Redis：讓容器裡的工具代替桌面發出請求</h3>
+  <pre><code>var info = await _run.ExecAsync(service, token,
+    "redis-cli", "-e", "INFO", "replication");</code></pre>
+  <p>這一行把兩種操作串在一起。<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/DockerProject.cs#L133-L153">DockerCommand</a> 透過 <code>docker compose exec -T</code> 在執行中的服務容器內啟動一個短暫的 <code>redis-cli</code> 程序。這個程序向 Redis 查詢複寫資訊，再把文字輸出交回桌面上的 <a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/RedisLab.cs#L89-L110">RedisLab</a>。因此主機不用另外安裝 Redis 工具，C# 也不需要直接連進 Redis 埠。</p>
+  <p>Redis adapter 建立 <code>redis-primary</code> 和兩個以 <code>--replicaof</code> 連線的 replica，透過 <code>INFO replication</code> 取得 master/slave 角色、連線狀態及 offset；Docker 狀態另外查詢。實驗對 primary 的 run 專屬 key 執行 <code>SET</code>，停止一個 replica，在它停止期間再寫入不同值，重啟後對該 replica 執行 <code>GET</code> 比對最後一次成功寫入。這展示非同步複寫下的追趕行為，不配置 Sentinel、Redis Cluster 或自動升主；單次值吻合只證明這次觀察。<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/RedisLab.cs#L25-L61">啟動與複寫 readiness</a>、<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/RedisLab.cs#L144-L169">SET/GET</a></p>
+  <h3>ZooKeeper：寫入 znode，檢查重啟後的 peer</h3>
+  <p>三個 peer 以 ZooKeeper 自帶的 <code>zkServer.sh status</code> 取得狀態；adapter 確認 quorum 可用後，透過存活 peer 執行 <code>zkCli.sh ... create</code> 或 <code>set</code> 寫入 run 專屬 znode。停止任一 peer 期間寫入另一個值，重啟並等待服務 ready，再直接向被重啟的 peer 執行 <code>get</code> 比對。三張卡片是平等 peer，不暗示 UI 畫出的 leader 樹或網路路徑。取樣與命令結果不會揭露每次提案、確認或 session 事件，因此一次讀回匹配不是完整協定追蹤或耐久性保證。<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/ZooKeeperLab.cs#L65-L119">peer 觀察與 quorum</a>、<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/ZooKeeperLab.cs#L122-L169">znode 寫讀</a></p>
+  <h3>Kafka：ISR readiness 不等於讀取驗證</h3>
+  <p>Kafka 使用三個 KRaft broker/controller，建立單一 partition、複寫因子 3、<code>min.insync.replicas=2</code> 的 topic。adapter 讀取 topic description 中的 leader、replica 與 ISR（同步副本集合），停止一個 broker 後等兩個存活副本留在 ISR，才透過存活 broker 以 <code>acks=all</code> 寫入新 record。重啟後等三個副本回到 ISR，再用恢復 broker 作為 bootstrap-server，從叢集讀取最新 offset 的 record。這不是檢查該 broker 的本機 log；ISR 與 client read 是分開記錄的檢查。三個 broker/controller 共用一台 Docker 主機，也不是三個獨立故障域。<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/KafkaLab.cs#L60-L107">KRaft/topic/ISR 建置</a>、<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/KafkaLab.cs#L161-L205">producer 與讀回</a></p>
+  <h3>HDFS：NameNode 註冊、複本數與檔案內容分開看</h3>
+  <p>HDFS 由一個 NameNode 和兩個 DataNode 組成，檔案複寫因子為 2。adapter 先透過 HDFS CLI 建立目錄並寫入基準檔；停止一個 DataNode，等 NameNode 報告只剩一個 live DataNode，再寫入不同內容。重啟後須分別等兩個 DataNode 重新註冊、檔案複寫恢復；最後的驗證是透過選定容器執行 HDFS client <code>-cat</code> 讀檔，不是讀取容器磁碟。單看容器 running 或 NameNode 登錄，都不能證明檔案內容正確。<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/HdfsLab.cs#L35-L70">HDFS 部署</a>、<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/HdfsLab.cs#L139-L217">檔案寫入與 client 讀取</a></p>
+  <p>做完實驗，記得保存證據。教學服務與 etcd 會自動保存；Redis、ZooKeeper、Kafka、HDFS 的共用視窗需要手動按 <strong>Save evidence</strong>。紀錄包含桌面操作、取樣觀察與客戶端結果。之後即使透過<a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/src/runtimes/WUWAScope.Docker/RunRecovery.cs#L1-L43">中斷實驗清理功能</a>移除容器，這些檔案也會保留。</p>
+</section>
+<section id="practice">
+<h2>動手做：把畫面上的一張卡片對回容器</h2>
+<p>準備 .NET 10 SDK、Git 和 Docker Desktop，讓 Docker 使用 Linux 容器。第一次部署要下載映像檔。在終端機執行下列指令，已經有專案的讀者可直接從專案根目錄執行最後一行。</p>
+<pre><code>git clone https://github.com/johnson931128/WUWAScope.git
+cd WUWAScope
+dotnet run --project src/desktop/WUWAScope.App -- --lab docker</code></pre>
+<p>開啟 <strong>Native etcd → Open etcd window… → Deploy locally</strong>，等三個成員都就緒。另開一個 PowerShell 視窗，用下列唯讀指令交叉檢查。第一行會列出本機的 Compose 專案，請把第二行引號內的文字換成這次實驗的完整專案名稱。如果同時跑了多組，先對照桌面的 run ID。</p>
+<pre><code>docker compose ls
+$run = 'wuwa-請填入完整識別碼'
+docker ps -a --filter "label=com.docker.compose.project=$run" `
+  --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"</code></pre>
+<p>為什麼要加 <code>-a</code>？預設的 <code>docker ps</code> 只列出執行中的容器。停掉 Leader 後，原本那列會消失；加上 <code>-a</code> 才能看見它仍存在，狀態變成了 <code>Exited</code>。這也是稍後能在原容器裡重新啟動同一個成員的原因。</p>
+<ol>
+<li><strong>先留下可比對的值。</strong>按 <strong>Write &amp; read baseline</strong>，記下值、revision、目前 Leader 的服務名稱與成員 ID。不要預設它一定是本文舉例的 <code>etcd-2</code>。</li>
+<li><strong>停止當下的 Leader。</strong>在桌面選取它，按 <strong>Stop selected leader</strong>。重新執行上面的 <code>docker ps -a</code> 指令，再去看兩個存活成員的 Leader ID。把容器停止和觀測到新 Leader 分開記錄。</li>
+<li><strong>檢查資料。</strong>輸入與基準值不同的字串，按 <strong>Verify after failover</strong>。確認舊值仍讀得到，再看新值能否寫入及讀回。這一步才真正回答開頭的寫入問題。</li>
+<li><strong>檢查回來的是誰。</strong>按 <strong>Restart stopped member</strong>。對照成員 ID、revision 和 Docker 顯示的連接埠。即使連接埠改了，也能用成員 ID 辨認它。</li>
+<li><strong>保留紀錄，清理環境。</strong>查看三項檢查各自引用的事件，按 <strong>Stop &amp; clean up</strong>。再用相同篩選條件查容器，這次應該沒有資料列。Windows 上的實驗紀錄仍可在 <code>%LOCALAPPDATA%\WUWAScope\etcd-evidence</code> 找到。</li>
+</ol>
+<p>如果在停止後失去觀測資料，先看檢查結果標的是 <strong>Failed</strong> 還是 <strong>Inconclusive</strong>。前者表示本次觀測不符合條件；後者表示缺少足以判斷的證據。即使事後看到三個容器都恢復正常，也無法補回中間錯過的選舉過程。</p>
+<h3>回到最初那個問題</h3>
+<p>當你只看到兩個容器還在跑，能下的結論就到這裡。等兩個成員回報同一個新 Leader，才多了一份領導權轉移的證據。等客戶端把新值寫入再讀回，才知道這次請求確實成功。往後在任何一張監控畫面上看到綠燈，都可以先問：<strong>這個狀態是誰回報的？它回答了哪個問題？</strong></p>
+<h3>延伸閱讀</h3>
+<ul>
+<li><a href="https://docs.docker.com/compose/how-tos/networking/">Docker Compose 網路與服務名稱解析</a></li>
+<li><a href="https://etcd.io/docs/v3.6/learning/api/">etcd v3 API：回應標頭、revision 與讀寫</a></li>
+<li><a href="https://etcd.io/docs/v3.6/op-guide/failures/">etcd 故障情境與多數決</a></li>
+<li><a href="https://github.com/johnson931128/WUWAScope/blob/d16c274a1a6b53b84ce97f97b5d890ca8faaaefc/docs/PRODUCT_SPEC.md#8-docker-lab-roadmap">WUWAScope 六組實驗的判定條件</a></li>
+</ul>
+</section>
+<footer>WUWAScope　 /　 Docker Lab <a href="#top">回到頂端 ↑</a></footer>
+</article></div></main></body></html>
