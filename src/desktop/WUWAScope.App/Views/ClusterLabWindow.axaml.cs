@@ -1,10 +1,10 @@
-using System.Text.Json;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
+using WUWAScope.App.ViewModels;
 using WUWAScope.Docker;
 
 namespace WUWAScope.App.Views;
@@ -13,25 +13,19 @@ public partial class ClusterLabWindow : Window
 {
     private static readonly TimeSpan CleanupTimeout = TimeSpan.FromSeconds(45);
     private readonly IClusterLab _lab;
-    private readonly string _templateId;
     private readonly ClusterLabPresentation _presentation;
+    private readonly ClusterLabSession _session;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly SemaphoreSlim _pendingManualActions = new(1, 1);
-    private readonly List<EvidenceEvent> _events = [];
     private readonly Dictionary<string, Button> _buttons = new(StringComparer.Ordinal);
-    private LabNode[] _nodes = [];
-    private string? _selected, _written, _valueBeforeStop, _writtenWhileStopped, _stopped;
-    private DateTimeOffset? _observedAt;
+    private string? _selected;
     private CancellationTokenSource? _operationCancellation;
     private Task<bool>? _activeTask;
-    private int? _stopRef, _stoppedWriteRef, _restartRef, _getRef;
-    private bool _deployed, _busy, _stopAttempted, _restarted, _verified;
-    private bool _observationFailed, _checkInvalidated;
+    private bool _busy;
     private bool _polling;
     private bool _pollSuperseded;
     private bool _closeRequested, _closeAllowed, _disposed;
     private bool _userCancelled;
-    private int _sequence;
 
     public ClusterLabWindow(IClusterLab lab, string templateId)
         : this(lab, templateId, ClusterLabPresentation.Redis) { }
@@ -40,11 +34,23 @@ public partial class ClusterLabWindow : Window
     {
         _lab = lab;
         _presentation = presentation;
-        _templateId = string.IsNullOrWhiteSpace(templateId)
+        var validatedTemplateId = string.IsNullOrWhiteSpace(templateId)
             ? throw new ArgumentException("A template ID is required.", nameof(templateId))
             : templateId;
         if (lab.Services.Count < 2 || lab.Services.Count > 6)
             throw new ArgumentException("The shared cluster topology supports two to six nodes.", nameof(lab));
+
+        _session = new ClusterLabSession(
+            lab.Id,
+            validatedTemplateId,
+            lab.Image,
+            presentation.EvidenceFolder,
+            presentation.RecoveryTarget,
+            presentation.EvidenceLimit,
+            presentation.RestartOutcome,
+            presentation.ManualReadOutcome,
+            presentation.PeerTopology,
+            presentation.HasRecoveryCheck);
 
         InitializeComponent();
         Heading.Text = lab.Title;
@@ -167,7 +173,7 @@ public partial class ClusterLabWindow : Window
         _timer.Stop();
         try
         {
-            if (_deployed && !_busy)
+            if (_session.Deployed && !_busy)
             {
                 _polling = true;
                 _pollSuperseded = false;
@@ -188,8 +194,8 @@ public partial class ClusterLabWindow : Window
         {
             var progress = new Progress<string>(SetNotice);
             await _lab.DeployAsync(progress, token);
-            _deployed = true;
-            SetEvent("Action", "Deploy", "Adapter reported deployment ready.");
+            _session.RecordDeployed();
+            RefreshLog();
             await ObserveCoreAsync("After deploy", token);
             SetNotice("Deployment ready.");
         });
@@ -197,36 +203,11 @@ public partial class ClusterLabWindow : Window
     private async void OnWrite(object? sender, RoutedEventArgs e) =>
         await RunOperationAsync(_presentation.WriteLabel, _presentation.OperationTimeout, async token =>
         {
-            if (_presentation.HasRecoveryCheck && _restarted && !_verified)
-                throw new InvalidOperationException("Verify the recovered node before writing again.");
-            if (_presentation.HasRecoveryCheck && _stopped is not null && !_restarted && !IsObservedExited(_stopped))
-                throw new InvalidOperationException("Wait for a fresh exited-container observation before writing while the selected node is stopped.");
             var value = Value.Text ?? "";
-            if (string.IsNullOrWhiteSpace(value)) throw new InvalidOperationException("Enter a value first.");
-            if (_presentation.HasRecoveryCheck && _stopped is not null && !_restarted && _valueBeforeStop is not null && value == _valueBeforeStop)
-                throw new InvalidOperationException("Use a different value from the one written before stopping the node.");
+            _session.ValidateWrite(value);
             var outcome = await _lab.WriteAsync(value, token);
-            _written = value;
-            if (_presentation.HasRecoveryCheck && _stopped is not null && !_restarted)
-            {
-                _writtenWhileStopped = value;
-                _stoppedWriteRef = SetEvent("Write", _stopped, $"Value written while this node was stopped: {JsonSerializer.Serialize(value)}. {outcome}");
-            }
-            else
-            {
-                SetEvent("Write", "cluster", $"Successful write: {JsonSerializer.Serialize(value)}. {outcome}");
-            }
-            if (_presentation.HasRecoveryCheck && _restarted && _verified)
-            {
-                _checkInvalidated = true;
-                _writtenWhileStopped = null;
-            }
-            _verified = false;
-            if (_presentation.HasRecoveryCheck)
-                Verdict.Text = _stopped is null
-                    ? "Not started — stop a node, write a new value while it is stopped, restart it, then verify."
-                    : _restarted ? $"Inconclusive — a later write invalidated the recovery check. {_presentation.EvidenceLimit}"
-                    : $"Inconclusive — latest value written while the node was stopped is recorded; restart and verify. {_presentation.EvidenceLimit}";
+            _session.RecordWrite(value, outcome);
+            SyncVerdictAndLog();
             await ObserveCoreAsync("After write", token);
             SetNotice($"Wrote value: {value}");
         }, actionKind: ClusterLabAction.Write);
@@ -236,7 +217,8 @@ public partial class ClusterLabWindow : Window
         {
             var service = RequireSelection();
             var value = await _lab.ReadAsync(service, token);
-            SetEvent("Read", service, $"Returned value {JsonSerializer.Serialize(value)}. {_presentation.ManualReadOutcome}");
+            _session.RecordManualRead(service, value);
+            RefreshLog();
             SetNotice($"Read via {service}: {value}");
         });
 
@@ -244,19 +226,11 @@ public partial class ClusterLabWindow : Window
         await RunOperationAsync(_presentation.StopLabel, _presentation.OperationTimeout, async token =>
         {
             var service = RequireSelection();
-            if (_stopAttempted) throw new InvalidOperationException("Only one stop attempt is allowed in this run.");
-            if (!_lab.CanStop(service)) throw new InvalidOperationException("This node cannot be stopped by the selected template.");
-            if (!IsObservedRunning(service)) throw new InvalidOperationException("The selected node must have a fresh running-container observation.");
-            _valueBeforeStop = _written;
-            _stopAttempted = true;
+            _session.ValidateStop(service, _lab.CanStop(service));
+            _session.BeginStopAttempt();
             await _lab.StopAsync(service, token);
-            _stopped = service;
-            _restarted = false;
-            _verified = false;
-            _writtenWhileStopped = null;
-            _stoppedWriteRef = _restartRef = _getRef = null;
-            _stopRef = SetEvent("Stop", service, "Adapter completed the selected-node stop request.");
-            Verdict.Text = "Inconclusive — waiting for Docker to report exited, then a new write, restart and read.";
+            _session.RecordStopCompleted(service);
+            SyncVerdictAndLog();
             await ObserveCoreAsync("After stop", token);
         }, actionKind: ClusterLabAction.Stop);
 
@@ -264,35 +238,23 @@ public partial class ClusterLabWindow : Window
         await RunOperationAsync(_presentation.RestartLabel, _presentation.OperationTimeout, async token =>
         {
             var service = RequireSelection();
-            if (_presentation.HasRecoveryCheck && (_stopped is null || service != _stopped))
-                throw new InvalidOperationException("Select the stopped node to restart it for this check.");
-            if (!IsObservedExited(service))
-                throw new InvalidOperationException("Restart is available only after Docker reports the selected node exited.");
+            _session.ValidateRestart(service);
             await _lab.RestartAsync(service, token);
             await WaitForContainerStateAsync(service, "running", token);
-            _restarted = true;
-            _restartRef = SetEvent("Restart", service, _presentation.RestartOutcome);
-            Verdict.Text = $"Inconclusive — recovery readiness passed; read via {_presentation.RecoveryTarget} to verify the value written while the node was stopped. {_presentation.EvidenceLimit}";
+            _session.RecordRestartCompleted(service);
+            SyncVerdictAndLog();
             await ObserveCoreAsync("After restart", token);
         }, actionKind: ClusterLabAction.Restart);
 
     private async void OnVerify(object? sender, RoutedEventArgs e) =>
         await RunOperationAsync(_presentation.VerifyLabel, _presentation.OperationTimeout, async token =>
         {
-            if (_stopped is null || _writtenWhileStopped is null || !_restarted)
-                throw new InvalidOperationException("Stop a node, write while Docker reports it exited, and restart that same node first.");
-            _selected = _stopped;
-            if (!IsObservedRunning(_stopped))
-                throw new InvalidOperationException("Wait for a fresh running-container observation before verification.");
-            var actual = await _lab.ReadAsync(_stopped, token);
-            _getRef = SetEvent("Read", _stopped,
-                $"Recovery check read via {_stopped} ({_presentation.RecoveryTarget}): {JsonSerializer.Serialize(actual)}.");
-            _verified = true;
-            var references = $"Refs: #{_stopRef}, #{_stoppedWriteRef}, #{_restartRef}, #{_getRef}.";
-            Verdict.Text = actual == _writtenWhileStopped
-                ? $"Passed — {_presentation.RecoveryTarget} returned the latest value written while the node was stopped. {references} {_presentation.EvidenceLimit}"
-                : $"Failed — {_presentation.RecoveryTarget} did not return the latest value written while the node was stopped. {references}";
-            SetNotice($"Verification read via {_stopped}: {actual}");
+            var stopped = _session.ValidateVerify();
+            _selected = stopped;
+            var actual = await _lab.ReadAsync(stopped, token);
+            _session.RecordVerifyResult(stopped, actual);
+            SyncVerdictAndLog();
+            SetNotice($"Verification read via {stopped}: {actual}");
         }, actionKind: ClusterLabAction.Verify);
 
     private async void OnRefresh(object? sender, RoutedEventArgs e) =>
@@ -369,23 +331,8 @@ public partial class ClusterLabWindow : Window
     {
         try
         {
-            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WUWAScope", _presentation.EvidenceFolder);
-            Directory.CreateDirectory(folder);
-            var path = Path.Combine(folder, $"{_lab.Id}.json");
-            var tempPath = path + ".tmp";
-            SetEvent("Save evidence", path, "Saving evidence record separately.");
-            var json = JsonSerializer.Serialize(new
-            {
-                runId = _lab.Id,
-                templateId = _templateId,
-                image = _lab.Image,
-                savedAtUtc = DateTimeOffset.UtcNow,
-                events = _events,
-                verdict = Verdict.Text,
-                evidenceReferences = new { stop = _stopRef, stoppedWrite = _stoppedWriteRef, restart = _restartRef, get = _getRef }
-            }, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(tempPath, json);
-            File.Move(tempPath, path, overwrite: true);
+            var path = _session.SaveEvidenceTo(_session.BuildDefaultEvidencePath());
+            RefreshLog();
             SetNotice($"Evidence saved to {path}");
         }
         catch (Exception ex) { SetNotice($"Evidence save failed: {ex.Message}"); }
@@ -468,8 +415,11 @@ public partial class ClusterLabWindow : Window
             var timedOut = !_closeRequested && !_userCancelled;
             SetEvent(timedOut ? "Timeout" : "Cancel", label, timedOut ? $"{label} timed out." : $"{label} was cancelled.");
             SetNotice(timedOut ? $"{label} timed out. Retry or clean up." : $"{label} cancelled.");
-            if (action is not null && _presentation.HasRecoveryCheck)
-                Verdict.Text = $"Inconclusive — {label} did not complete. Refs: #{_sequence}. {_presentation.EvidenceLimit}";
+            if (action is not null)
+            {
+                _session.RecordActionIncomplete(label, isFailure: false);
+                Verdict.Text = _session.VerdictText;
+            }
             return false;
         }
         catch (Exception ex)
@@ -477,15 +427,15 @@ public partial class ClusterLabWindow : Window
             if (label.Contains("observation", StringComparison.OrdinalIgnoreCase) ||
                 label.StartsWith("Poll", StringComparison.OrdinalIgnoreCase))
             {
-                _observationFailed = true;
+                _session.RecordObservationFailure();
                 Render();
             }
             SetEvent("Failure", label, ex.Message);
             SetNotice($"{label} failed: {ex.Message}");
-            if (action is not null && _presentation.HasRecoveryCheck)
+            if (action is not null)
             {
-                _verified = false;
-                Verdict.Text = $"Inconclusive — {label} did not complete successfully. Refs: #{_sequence}. {_presentation.EvidenceLimit}";
+                _session.RecordActionIncomplete(label, isFailure: true);
+                Verdict.Text = _session.VerdictText;
             }
             return false;
         }
@@ -504,8 +454,8 @@ public partial class ClusterLabWindow : Window
     {
         try
         {
-            _nodes = await _lab.ObserveAsync(token);
-            _observationFailed = false;
+            var nodes = await _lab.ObserveAsync(token);
+            _session.RecordObservation(nodes);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -513,14 +463,11 @@ public partial class ClusterLabWindow : Window
         }
         catch
         {
-            _observationFailed = true;
+            _session.RecordObservationFailure();
             Render();
             throw;
         }
-        _observedAt = DateTimeOffset.UtcNow;
-        foreach (var node in _nodes)
-            SetEvent("Observation", node.Service,
-                $"container={node.Container}; reportedState={node.Role ?? "unknown"}; detail={node.Detail ?? "unknown"}; {node.Error ?? "report received"}");
+        RefreshLog();
         Render();
     }
 
@@ -529,29 +476,35 @@ public partial class ClusterLabWindow : Window
         while (true)
         {
             await ObserveCoreAsync("Wait for container state", token);
-            if (string.Equals(GetNode(service)?.Container, expected, StringComparison.OrdinalIgnoreCase)) return;
+            if (string.Equals(_session.GetNode(service)?.Container, expected, StringComparison.OrdinalIgnoreCase)) return;
             await Task.Delay(300, token);
         }
     }
 
-    private LabNode? GetNode(string service) => _nodes.FirstOrDefault(node => node.Service == service);
-    private bool IsObservedExited(string service) => FreshObservation() &&
-        string.Equals(GetNode(service)?.Container, "exited", StringComparison.OrdinalIgnoreCase);
-    private bool IsObservedRunning(string service) => FreshObservation() &&
-        string.Equals(GetNode(service)?.Container, "running", StringComparison.OrdinalIgnoreCase);
-    private bool FreshObservation() => _observedAt is { } at &&
-        DateTimeOffset.UtcNow - at <= TimeSpan.FromSeconds(5);
     private string RequireSelection() => _selected ?? throw new InvalidOperationException("Select a node first.");
+
+    private void SyncVerdictAndLog()
+    {
+        if (_presentation.HasRecoveryCheck)
+        {
+            Verdict.Text = _session.VerdictText;
+        }
+        RefreshLog();
+    }
 
     private int SetEvent(string kind, string source, string detail)
     {
-        var item = new EvidenceEvent(++_sequence, DateTimeOffset.UtcNow, kind, source, detail);
-        _events.Add(item);
-        var recent = _events.TakeLast(100).Select(entry =>
+        var reference = _session.RecordEvent(kind, source, detail);
+        RefreshLog();
+        return reference;
+    }
+
+    private void RefreshLog()
+    {
+        var recent = _session.Events.TakeLast(100).Select(entry =>
             $"#{entry.Reference} {entry.AtUtc:HH:mm:ss.fff} {entry.Kind} · {entry.Source} · {entry.Detail}");
         Log.Text = string.Join(Environment.NewLine, recent);
         LogScroll.ScrollToEnd();
-        return item.Reference;
     }
 
     private void SetNotice(string value) => Notice.Text = value;
@@ -559,13 +512,12 @@ public partial class ClusterLabWindow : Window
     private void Render()
     {
         var controlsBusy = _busy && !_polling;
-        var now = DateTimeOffset.UtcNow;
         foreach (var pair in _buttons)
         {
-            var node = GetNode(pair.Key);
+            var node = _session.GetNode(pair.Key);
             var role = node?.Role ?? "unknown";
             var container = node?.Container ?? "unknown";
-            var stale = node is null || node.Error is not null || _observationFailed || !FreshObservation();
+            var stale = _session.IsNodeStale(node);
             var detail = (node?.Detail ?? "service detail: unknown").Replace("; ", "\n", StringComparison.Ordinal);
             var stack = new StackPanel { Spacing = 2 };
             stack.Children.Add(new TextBlock { Text = pair.Key, FontWeight = FontWeight.SemiBold, FontSize = 12 });
@@ -576,27 +528,21 @@ public partial class ClusterLabWindow : Window
             pair.Value.IsEnabled = !controlsBusy && !_closeRequested;
         }
 
-        var selected = _selected is null ? null : GetNode(_selected);
-        var age = _observedAt is { } observed ? now - observed : (TimeSpan?)null;
+        var selected = _selected is null ? null : _session.GetNode(_selected);
+        var age = _session.ObservationAge();
         Detail.Text = selected is null
             ? "Select a node. Docker container state and service-reported state are shown independently."
-            : $"Service: {selected.Service}\nDocker container: {selected.Container}\nService-reported state: {selected.Role ?? "unknown"}\nService detail: {selected.Detail ?? "unknown"}\nObservation: {(selected.Error is not null || _observationFailed || age is null || age > TimeSpan.FromSeconds(5) ? "stale/unknown" : "current")} · {(age is null ? "age unknown" : $"{age.Value.TotalSeconds:F1} s old")}{(selected.Error is null ? "" : $"\nError: {selected.Error}")}";
-        Deploy.IsEnabled = !controlsBusy && !_deployed && !_closeRequested;
-        Write.IsEnabled = !controlsBusy && _deployed && !_closeRequested &&
-            (!_presentation.HasRecoveryCheck || !(_restarted && !_verified) && (_stopped is null || _restarted || IsObservedExited(_stopped)));
-        Read.IsEnabled = !controlsBusy && _deployed && _selected is not null && !_closeRequested;
-        Stop.IsEnabled = !controlsBusy && _deployed && !_stopAttempted && (_presentation.PeerTopology || _stopped is null) &&
-            _selected is not null && _lab.CanStop(_selected) && IsObservedRunning(_selected) && !_closeRequested;
-        Restart.IsEnabled = !controlsBusy && _deployed && (!_presentation.HasRecoveryCheck || _stopped is not null && _selected == _stopped) &&
-            (_presentation.PeerTopology || !_restarted) && IsObservedExited(_selected ?? "") && !_closeRequested;
-        Verify.IsEnabled = _presentation.HasRecoveryCheck && !controlsBusy && _deployed && _stopped is not null && _writtenWhileStopped is not null &&
-            _restarted && IsObservedRunning(_stopped) && !_verified && !_checkInvalidated && !_closeRequested;
-        Refresh.IsEnabled = !controlsBusy && _deployed && !_closeRequested;
+            : $"Service: {selected.Service}\nDocker container: {selected.Container}\nService-reported state: {selected.Role ?? "unknown"}\nService detail: {selected.Detail ?? "unknown"}\nObservation: {(_session.IsNodeStale(selected) ? "stale/unknown" : "current")} · {(age is null ? "age unknown" : $"{age.Value.TotalSeconds:F1} s old")}{(selected.Error is null ? "" : $"\nError: {selected.Error}")}";
+        Deploy.IsEnabled = !controlsBusy && !_session.Deployed && !_closeRequested;
+        Write.IsEnabled = _session.CanEnableWrite(controlsBusy, _closeRequested);
+        Read.IsEnabled = !controlsBusy && _session.Deployed && _selected is not null && !_closeRequested;
+        Stop.IsEnabled = _session.CanEnableStop(controlsBusy, _closeRequested, _selected, _selected is not null && _lab.CanStop(_selected));
+        Restart.IsEnabled = _session.CanEnableRestart(controlsBusy, _closeRequested, _selected);
+        Verify.IsEnabled = _session.CanEnableVerify(controlsBusy, _closeRequested);
+        Refresh.IsEnabled = !controlsBusy && _session.Deployed && !_closeRequested;
         Save.IsEnabled = !controlsBusy && !_closeRequested;
         Cleanup.IsEnabled = !controlsBusy && _lab.NeedsCleanup && !_closeRequested;
         CancelOperation.IsVisible = _busy && !_polling;
         CancelOperation.IsEnabled = _busy && !_polling;
     }
-
-    private sealed record EvidenceEvent(int Reference, DateTimeOffset AtUtc, string Kind, string Source, string Detail);
 }
