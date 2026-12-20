@@ -222,25 +222,40 @@ public sealed class KafkaLab : IClusterLab
     {
         using var wait = CancellationTokenSource.CreateLinkedTokenSource(token);
         wait.CancelAfter(WaitTimeout);
-        while (true)
+        string last = "no quorum report";
+        try
         {
-            var states = await _run.ReadContainerStatesAsync(wait.Token);
-            if (ServiceNames.All(name => states.TryGetValue(name, out var state) && IsRunning(state)))
+            while (true)
             {
-                var reports = await Task.WhenAll(ServiceNames.Select(async name =>
+                var states = await _run.ReadContainerStatesAsync(wait.Token);
+                if (ServiceNames.All(name => states.TryGetValue(name, out var state) && IsRunning(state)))
                 {
-                    try
+                    var reports = await Task.WhenAll(ServiceNames.Select(async name =>
                     {
-                        var output = await _run.ExecAsync(name, wait.Token, "/opt/kafka/bin/kafka-metadata-quorum.sh",
-                            "--bootstrap-server", Bootstrap(name), "describe", "--status");
-                        return output.Contains("ClusterId:", StringComparison.Ordinal) && output.Contains("LeaderId:", StringComparison.Ordinal);
-                    }
-                    catch (OperationCanceledException) when (wait.IsCancellationRequested) { throw; }
-                    catch { return false; }
-                }));
-                if (reports.All(value => value)) return;
+                        try
+                        {
+                            var output = await _run.ExecAsync(name, wait.Token, "/opt/kafka/bin/kafka-metadata-quorum.sh",
+                                "--bootstrap-server", Bootstrap(name), "describe", "--status");
+                            var ready = output.Contains("ClusterId:", StringComparison.Ordinal) && output.Contains("LeaderId:", StringComparison.Ordinal);
+                            return (Name: name, Ready: ready, Error: ready ? (string?)null : "missing ClusterId/LeaderId");
+                        }
+                        catch (OperationCanceledException) when (wait.IsCancellationRequested) { throw; }
+                        catch (Exception ex) { return (Name: name, Ready: false, Error: ex.Message); }
+                    }));
+                    if (reports.All(item => item.Ready)) return;
+                    last = string.Join("; ", reports.Select(item => $"{item.Name}: {item.Error ?? "ready"}"));
+                }
+                else
+                {
+                    last = string.Join("; ", ServiceNames.Select(name =>
+                        $"{name}: {(states.TryGetValue(name, out var state) ? state : "unknown")}"));
+                }
+                await Task.Delay(350, wait.Token);
             }
-            await Task.Delay(350, wait.Token);
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        {
+            throw new TimeoutException($"Kafka brokers did not report quorum readiness within {WaitTimeout.TotalSeconds:0} seconds: {last}");
         }
     }
 

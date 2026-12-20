@@ -86,4 +86,16 @@ public sealed class KafkaStreamingEngineTests
 
         Assert.Empty(e1.Reset().EventLog);
     }
+
+    [Fact]
+    public void PartitionForKey_IsDeterministicAcrossArbitraryKeys()
+    {
+        Assert.Equal(0, KafkaStreamingEngine.PartitionForKey("Alice"));
+        Assert.Equal(1, KafkaStreamingEngine.PartitionForKey("Bob"));
+        // Fixed expected values from 32-bit FNV-1a over UTF-8 (independent of process hash randomization).
+        Assert.Equal(1, KafkaStreamingEngine.PartitionForKey("Charlie"));
+        Assert.Equal(1, KafkaStreamingEngine.PartitionForKey("Dana"));
+        Assert.Equal(0, KafkaStreamingEngine.PartitionForKey("order-42"));
+        Assert.Equal(1, KafkaStreamingEngine.PartitionForKey("order-43"));
+    }
 }

@@ -177,12 +177,22 @@ public sealed class KafkaStreamingEngine : ISimulationEngine
         RebuildSnapshot();
     }
 
-    public static int PartitionForKey(string key) =>
-        string.Equals(key, "Alice", StringComparison.OrdinalIgnoreCase)
-            ? 0
-            : string.Equals(key, "Bob", StringComparison.OrdinalIgnoreCase)
-                ? 1
-                : Math.Abs(key.GetHashCode()) % 2;
+    public static int PartitionForKey(string key)
+    {
+        if (string.Equals(key, "Alice", StringComparison.OrdinalIgnoreCase)) return 0;
+        if (string.Equals(key, "Bob", StringComparison.OrdinalIgnoreCase)) return 1;
+
+        // Deterministic 32-bit FNV-1a over UTF-8 bytes (string.GetHashCode() is randomized per process in .NET).
+        const uint offsetBasis = 2166136261u;
+        const uint prime = 16777619u;
+        var hash = offsetBasis;
+        foreach (var b in System.Text.Encoding.UTF8.GetBytes(key))
+        {
+            hash ^= b;
+            hash *= prime;
+        }
+        return (int)(hash % 2u);
+    }
 
     private EventRecord ExecuteWork(ScheduledWork work) => work switch
     {

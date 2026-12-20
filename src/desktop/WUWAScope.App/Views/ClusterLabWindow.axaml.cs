@@ -220,13 +220,12 @@ public partial class ClusterLabWindow : Window
             {
                 _checkInvalidated = true;
                 _writtenWhileStopped = null;
-                Verdict.Text = $"Inconclusive — a later write invalidated the recovery check. {_presentation.EvidenceLimit}";
             }
             _verified = false;
             if (_presentation.HasRecoveryCheck)
                 Verdict.Text = _stopped is null
                     ? "Not started — stop a node, write a new value while it is stopped, restart it, then verify."
-                    : _restarted ? $"Inconclusive — writing after restart invalidates this check. {_presentation.EvidenceLimit}"
+                    : _restarted ? $"Inconclusive — a later write invalidated the recovery check. {_presentation.EvidenceLimit}"
                     : $"Inconclusive — latest value written while the node was stopped is recorded; restart and verify. {_presentation.EvidenceLimit}";
             await ObserveCoreAsync("After write", token);
             SetNotice($"Wrote value: {value}");
@@ -373,7 +372,9 @@ public partial class ClusterLabWindow : Window
             var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WUWAScope", _presentation.EvidenceFolder);
             Directory.CreateDirectory(folder);
             var path = Path.Combine(folder, $"{_lab.Id}.json");
-            File.WriteAllText(path, JsonSerializer.Serialize(new
+            var tempPath = path + ".tmp";
+            SetEvent("Save evidence", path, "Saving evidence record separately.");
+            var json = JsonSerializer.Serialize(new
             {
                 runId = _lab.Id,
                 templateId = _templateId,
@@ -382,9 +383,10 @@ public partial class ClusterLabWindow : Window
                 events = _events,
                 verdict = Verdict.Text,
                 evidenceReferences = new { stop = _stopRef, stoppedWrite = _stoppedWriteRef, restart = _restartRef, get = _getRef }
-            }, new JsonSerializerOptions { WriteIndented = true }));
+            }, new JsonSerializerOptions { WriteIndented = true });
+            File.WriteAllText(tempPath, json);
+            File.Move(tempPath, path, overwrite: true);
             SetNotice($"Evidence saved to {path}");
-            SetEvent("Save evidence", path, "Evidence record saved separately.");
         }
         catch (Exception ex) { SetNotice($"Evidence save failed: {ex.Message}"); }
     }
