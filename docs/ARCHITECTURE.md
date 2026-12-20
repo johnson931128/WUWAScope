@@ -4,6 +4,8 @@ The [product spec](PRODUCT_SPEC.md) defines the experience. This guide separates
 
 ## Running code
 
+![WUWAScope current architecture across desktop app, simulation core, Docker adapters, and xUnit tests](assets/architecture.png)
+
 ```text
 Avalonia window and topology diagram
           ↓ commands and elapsed frame time       ↑ view data
@@ -87,7 +89,7 @@ Evidence is saved automatically as JSON to `%LOCALAPPDATA%\WUWAScope\etcd-eviden
 
 ### Native Redis cluster window
 
-`RedisLab` implements `IClusterLab` on `ComposeRun` with `redis-primary`, `redis-replica-1` and `redis-replica-2`, using `redis:8.6.10-alpine`. Redis `INFO replication` supplies `master`/`slave` role and replica-link details; Docker inspection independently supplies container state. `ClusterLabWindow` is shared UI: it does not assume Redis-specific service names or role values, and uses the adapter's `CanStop` to constrain the stop action. It polls observations, labels missing/failed/old reports unknown or stale, and records timestamped action and observation lines with references. The user must choose **Save evidence** to write the record under `%LOCALAPPDATA%\WUWAScope\redis-evidence\`. Cleanup calls the adapter's cancellable `CleanupAsync`; window closing requests cleanup as well.
+`RedisLab` implements `IClusterLab` on `ComposeRun` with `redis-primary`, `redis-replica-1` and `redis-replica-2`, using `redis:8.6.10-alpine`. Redis `INFO replication` supplies `master`/`slave` role and replica-link details; Docker inspection independently supplies container state. `ClusterLabWindow` is shared UI backed by the pure C# `ClusterLabSession` state model (`ViewModels/ClusterLabSession.cs`, tested by `ClusterLabSessionTests`): it does not assume Redis-specific service names or role values, uses the adapter's `CanStop` to constrain the stop action, labels missing/failed/old reports unknown or stale, records timestamped action and observation lines with references, and writes JSON evidence atomically when the user chooses **Save evidence** (under `%LOCALAPPDATA%\WUWAScope\redis-evidence\`). Cleanup calls the adapter's cancellable `CleanupAsync`; window closing requests cleanup as well.
 
 The experiment compares the exact most recent successful primary write made while the selected replica is stopped with a read from that same replica after restart. A match is Passed for that observation; a mismatch is Failed. Missing prerequisites or a failed read are logged without a positive verdict. Redis replication is asynchronous and the template does not configure automatic promotion, Sentinel or Redis Cluster. A matching value is not a durability guarantee.
 
